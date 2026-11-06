@@ -1,6 +1,6 @@
 //! 游戏会话。
 //!
-//! 实现工作流所需的游戏操作能力，并封装游戏窗口、输入、截图与识别资源。
+//! 实现工作流所需的游戏操作能力，并封装游戏画面、输入与识别资源。
 
 mod capability_impls;
 
@@ -10,21 +10,14 @@ use oea_vision as vision;
 use tracing::info;
 
 use crate::automation::{
-    StopToken, capabilities,
-    game_environment::{self, ResolutionTransform},
-    is_stop_requested,
+    StopToken, capabilities, game_environment, is_stop_requested,
+    surface::{self, GameSurface},
     template_loader::TemplateLoader,
 };
 
-use oea_window::{InputPolicy, Window};
-
 pub struct Session {
-    /// 游戏窗口句柄（前台判定 / 日志用）
-    pub window: Window,
-    /// 720p 识别坐标与游戏窗口物理坐标之间的转换
-    resolution_transform: ResolutionTransform,
-    /// 绑定游戏窗口和默认策略的输入器。
-    input: oea_window::Input,
+    /// 游戏画面与输入，封装具体平台的截图与点击实现。
+    surface: Box<dyn GameSurface>,
     /// 共享 OCR 引擎（跨会话复用模型加载）
     ocr: Arc<Mutex<vision::ocr::OcrEngine>>,
     /// 模板加载器（懒加载 + 缓存）
@@ -40,21 +33,20 @@ impl Session {
         templates: TemplateLoader,
         stop: StopToken,
     ) -> Result<Self, capabilities::Error> {
-        let environment = game_environment::connect(game_environment::Requirements::default())?;
-        info!("游戏分辨率: {}", environment.resolution);
-        let window = environment.window;
-        let resolution_transform = environment.transform;
-
-        let input = InputPolicy::default().bind(window);
+        let surface = surface::connect(game_environment::Requirements::default())?;
+        info!("游戏分辨率: {}", surface.resolution());
 
         Ok(Self {
-            window,
-            input,
+            surface,
             ocr: Arc::clone(ocr),
             templates,
-            resolution_transform,
             stop,
         })
+    }
+
+    /// 让游戏进入可以接受输入的状态。失败不阻断任务，由调用方决定是否继续。
+    pub(crate) fn activate(&mut self) -> anyhow::Result<()> {
+        self.surface.activate()
     }
 
     // ========== 停止 ==========

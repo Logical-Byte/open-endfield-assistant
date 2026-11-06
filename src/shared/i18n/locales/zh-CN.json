@@ -28,6 +28,9 @@
       "stoppedByUser": "自动化任务已被用户停止。"
     },
     "game": {
+      "cloudBrowserMissing": "未找到 Chrome 或 Edge，无法运行云终末地，请安装后重试。",
+      "cloudBrowserStartFailed": "启动云游戏浏览器失败，请查看日志后重试。",
+      "cloudPageUnavailable": "未找到云终末地页面，请在弹出的浏览器窗口里登录并开始游戏后重试。",
       "hdrEnabled": "游戏所在显示器已开启 HDR，请关闭 HDR 后重试。",
       "unsupportedResolution": "游戏分辨率 {{width}}×{{height}} 不支持，请使用 16:9 分辨率。",
       "windowCannotResizeTo720p": "自动调整游戏为 1280×720 窗口模式失败，请查看日志后重试。",
@@ -336,6 +339,15 @@
       "empty": "当前筛选下没有档案",
       "search": "搜索档案标题",
       "title": "全部档案"
+    },
+    "cloud": {
+      "errorTitle": "启动云终末地失败",
+      "notReady": "云终末地未就绪，点击重新打开",
+      "notReadyTip": "请在弹出的浏览器窗口里登录并开始游戏，然后重新开始任务。",
+      "notReadyTitle": "云终末地还没有开始游戏",
+      "open": "启动云终末地",
+      "opening": "正在启动云终末地…",
+      "ready": "云终末地已就绪"
     },
     "error": {
       "title": "扫描失败",

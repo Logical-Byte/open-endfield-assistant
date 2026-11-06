@@ -73,8 +73,8 @@ impl runtime::Worker for Worker {
             let mut session =
                 Session::connect(&self.ocr, TemplateLoader::new(paths.templates_dir()), stop)?;
             session.check_stop()?;
-            if let Err(error) = session.window.activate() {
-                warn!("无法将游戏窗口置于前台：{error:#}");
+            if let Err(error) = session.activate() {
+                warn!("无法激活游戏画面：{error:#}");
             }
             sound::play(self.sound_volume, Cue::Enable);
             let mut cx = Capture::new(&mut session);

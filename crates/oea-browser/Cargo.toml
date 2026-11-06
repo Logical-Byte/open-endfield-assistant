@@ -1,0 +1,14 @@
+[package]
+name = "oea-browser"
+description = "Chromium 系浏览器启动与调试协议（CDP）最小客户端"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+base64 = "0.23.1"
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+tracing.workspace = true
+tungstenite = "0.30.0"

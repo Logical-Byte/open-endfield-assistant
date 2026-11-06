@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import { useTranslatedToast } from '@/shared/i18n/toast';
-import { useAppI18n } from '@/shared/i18n';
-import { computed, nextTick, onUnmounted, ref, watch, type Ref } from 'vue';
-import { useResizeObserver, useTimeoutFn } from '@vueuse/core';
-import type { SplitterItem } from '@nuxt/ui';
-import { useAutomationTask } from '@/features/automation/useAutomationTask';
-import { useArchiveScanResults, type ScanEdit } from '@/features/archiveScan/useArchiveScanResults';
-import type { ArchiveId } from '@/shared/types/archive';
-import type { ScannedItemId } from '@/features/archiveScan/types/scannedItem';
-import ArchiveEntryCard from './ArchiveEntryCard.vue';
-import ScannedItemCard from './ScannedItemCard.vue';
 import type { ArchiveEntryView, ScannedItemView } from '@/features/archiveScan/resultView';
-import ArchiveVirtualList from './ArchiveVirtualList.vue';
+import type { ScannedItemId } from '@/features/archiveScan/types/scannedItem';
+import { useArchiveScanResults, type ScanEdit } from '@/features/archiveScan/useArchiveScanResults';
+import { useAutomationTask } from '@/features/automation/useAutomationTask';
+import { useAppI18n } from '@/shared/i18n';
+import { useTranslatedToast } from '@/shared/i18n/toast';
+import type { ArchiveId } from '@/shared/types/archive';
+import type { SplitterItem } from '@nuxt/ui';
 import type { Virtualizer } from '@tanstack/vue-virtual';
-type ScrollList = { virtualizer: Virtualizer<HTMLElement, Element> };
+import { useResizeObserver, useTimeoutFn } from '@vueuse/core';
+import { computed, nextTick, onUnmounted, ref, watch, type Ref } from 'vue';
+import ArchiveEntryCard from './ArchiveEntryCard.vue';
+import ArchiveVirtualList from './ArchiveVirtualList.vue';
+import CloudStatusButton from './CloudStatusButton.vue';
 import { createScanCardState, type ScanCardState } from './scanCardState';
+import ScannedItemCard from './ScannedItemCard.vue';
+type ScrollList = { virtualizer: Virtualizer<HTMLElement, Element> };
 
 const { t, n } = useAppI18n();
 
@@ -339,7 +340,10 @@ watch(scans, (): void => {
                 {{ t('scan.results.title') }}
                 <span class="font-normal text-muted">{{ n(scans.length) }}</span>
               </h2>
-              <ArchiveScanButton size="sm" />
+              <div class="flex items-center gap-1">
+                <CloudStatusButton />
+                <ArchiveScanButton size="sm" />
+              </div>
             </div>
             <div class="flex items-center gap-1">
               <UButton

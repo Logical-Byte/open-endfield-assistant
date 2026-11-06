@@ -1,6 +1,7 @@
 [workspace]
 members = [
   "crates/oea",
+  "crates/oea-browser",
   "crates/oea-cli",
   "crates/oea-logger",
   "crates/oea-vision",

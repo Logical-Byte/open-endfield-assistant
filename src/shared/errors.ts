@@ -1,14 +1,14 @@
+import { logError } from '@/features/log/ipc';
+import { t } from '@/shared/i18n';
 import type {
-  GameEnvironmentError,
-  ScreenshotError,
+  AutomationCapabilityError,
   AutomationError,
   AutomationWorkerError,
-  AutomationCapabilityError,
+  GameEnvironmentError,
+  ScreenshotError,
   UpdateError,
   UpdateErrorReason,
 } from '@/shared/types/errors';
-import { logError } from '@/features/log/ipc';
-import { t } from '@/shared/i18n';
 
 export type UpdateStage = 'check' | 'download' | 'install';
 
@@ -34,6 +34,9 @@ function gameEnvironment(value: unknown): value is GameEnvironmentError {
     case 'windowUnavailable':
     case 'windowCannotResizeTo720p':
     case 'hdrEnabled':
+    case 'cloudBrowserMissing':
+    case 'cloudBrowserStartFailed':
+    case 'cloudPageUnavailable':
       return true;
     case 'unsupportedResolution':
       return dimension(value.width) && dimension(value.height);
@@ -158,6 +161,12 @@ export function formatGameEnvironmentError(reason: GameEnvironmentError): string
       return t('errors.game.windowCannotResizeTo720p');
     case 'hdrEnabled':
       return t('errors.game.hdrEnabled');
+    case 'cloudBrowserMissing':
+      return t('errors.game.cloudBrowserMissing');
+    case 'cloudBrowserStartFailed':
+      return t('errors.game.cloudBrowserStartFailed');
+    case 'cloudPageUnavailable':
+      return t('errors.game.cloudPageUnavailable');
     case 'unsupportedResolution':
       return t('errors.game.unsupportedResolution', { width: reason.width, height: reason.height });
     case 'windowSizeChanged':

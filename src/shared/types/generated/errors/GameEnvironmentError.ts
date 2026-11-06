@@ -10,8 +10,11 @@
  * - `unsupportedResolution`：游戏窗口分辨率不支持，`width` / `height` 为观察到的像素尺寸。
  * - `windowSizeChanged`：当前截图尺寸与会话开始时不同，
  *   `expected_width` / `expected_height` 为原始尺寸，`actual_width` / `actual_height` 为当前尺寸。
+ * - `cloudBrowserMissing`：本机没有可用的 Chromium 系浏览器，无法运行云终末地。
+ * - `cloudBrowserStartFailed`：启动或连接云游戏浏览器失败。
+ * - `cloudPageUnavailable`：浏览器中没有云终末地页面，通常是还没有登录或开始游戏。
  */
-export type GameEnvironmentError = { "kind": "windowUnavailable" } | { "kind": "windowCannotResizeTo720p" } | { "kind": "hdrEnabled" } | { "kind": "unsupportedResolution", 
+export type GameEnvironmentError = { "kind": "windowUnavailable" } | { "kind": "windowCannotResizeTo720p" } | { "kind": "hdrEnabled" } | { "kind": "cloudBrowserMissing" } | { "kind": "cloudBrowserStartFailed" } | { "kind": "cloudPageUnavailable" } | { "kind": "unsupportedResolution", 
 /**
  * 观察到的游戏窗口宽度，单位像素。
  */

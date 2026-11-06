@@ -61,6 +61,8 @@ pub fn run() {
             commands::cdk_encrypt,
             commands::cdk_decrypt,
             commands::screenshot,
+            commands::cloud_status,
+            commands::open_cloud_game,
             commands::is_elevated,
             commands::restart_as_admin,
             commands::get_webview_zoom,

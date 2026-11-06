@@ -181,6 +181,29 @@ pub fn cdk_decrypt(encrypted: String) -> Result<String, String> {
     String::from_utf8(plain).map_err(|e| format!("CDK 明文不是合法 UTF-8: {e}"))
 }
 
+/// 查询受管云终末地的状态。
+#[tauri::command]
+pub async fn cloud_status() -> automation::surface::CloudStatus {
+    tauri::async_runtime::spawn_blocking(automation::surface::cloud_status)
+        .await
+        .unwrap_or(automation::surface::CloudStatus {
+            running: false,
+            ready: false,
+        })
+}
+
+/// 启动或复用受管云终末地浏览器，并尝试让它进入可串流状态。
+#[tauri::command]
+pub async fn open_cloud_game() -> Result<automation::surface::CloudStatus, ScreenshotError> {
+    tauri::async_runtime::spawn_blocking(automation::surface::open_cloud)
+        .await
+        .map_err(|error| {
+            error!(?error, "云终末地启动任务异常终止");
+            ScreenshotError::CaptureFailed
+        })?
+        .map_err(|reason| ScreenshotError::GameEnvironment { reason })
+}
+
 /// 截取游戏窗口画面：按指定尺寸缩放并编码为指定格式（`png` / `jpeg` / `webp`），
 /// 返回 `base64` 编码的图片数据（不含 `data URL` 前缀，由前端拼接）。
 ///
@@ -191,7 +214,7 @@ pub async fn screenshot(
     height: u32,
     format: ScreenshotFormat,
 ) -> Result<String, ScreenshotError> {
-    let environment = game_environment::connect(game_environment::Requirements {
+    let mut surface = automation::surface::connect(game_environment::Requirements {
         restore_if_minimized: false,
         ensure_on_screen: false,
         hdr_disabled: false,
@@ -199,17 +222,11 @@ pub async fn screenshot(
     })
     .map_err(|reason| ScreenshotError::GameEnvironment { reason })?;
 
-    // 截图
-    let raw = environment.window.screenshot().map_err(|error| {
+    // 取一帧已归一化到 1280×720 的画面。
+    let canonical = surface.screenshot().map_err(|error| {
         debug!(error = ?error, width, height, format = ?format, "游戏截图失败");
         ScreenshotError::CaptureFailed
     })?;
-
-    // 裁出游戏画面区域并归一化到 1280×720：云游戏还需要排除浏览器工具栏。
-    let canonical = environment
-        .transform
-        .to_canonical_image(raw)
-        .map_err(|reason| ScreenshotError::GameEnvironment { reason })?;
 
     // 缩放到指定尺寸
     let resized = imageops::resize(

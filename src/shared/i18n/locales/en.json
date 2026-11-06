@@ -28,6 +28,9 @@
       "stoppedByUser": "Automation was stopped by the user."
     },
     "game": {
+      "cloudBrowserMissing": "Chrome or Edge was not found. Install one to run Cloud Endfield and try again.",
+      "cloudBrowserStartFailed": "Could not start the cloud game browser. Check the logs and try again.",
+      "cloudPageUnavailable": "The Cloud Endfield page was not found. Sign in and start the game in the opened browser window, then try again.",
       "hdrEnabled": "HDR is enabled on the game display. Turn off HDR and try again.",
       "unsupportedResolution": "The game resolution {{width}}×{{height}} is unsupported. Use a 16:9 resolution.",
       "windowCannotResizeTo720p": "Could not switch the game to 1280×720 windowed mode. Check the logs and try again.",
@@ -336,6 +339,15 @@
       "empty": "No archives match these filters",
       "search": "Search archive titles",
       "title": "All archives"
+    },
+    "cloud": {
+      "errorTitle": "Could not start Cloud Endfield",
+      "notReady": "Cloud Endfield is not ready. Click to reopen.",
+      "notReadyTip": "Sign in and start the game in the opened browser window, then start the task again.",
+      "notReadyTitle": "Cloud Endfield has not started yet",
+      "open": "Start Cloud Endfield",
+      "opening": "Starting Cloud Endfield…",
+      "ready": "Cloud Endfield is ready"
     },
     "error": {
       "title": "Scan failed",

@@ -18,7 +18,7 @@ name = "oea_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = "2.6.3"
+tauri-build = { version = "2.6.3", features = [] }
 
 [dependencies]
 anyhow = { workspace = true }
@@ -33,6 +33,7 @@ imageproc = { workspace = true }
 indexmap = { version = "2.14.0", features = ["serde"] }
 libc = "0.2.189"
 oea-logger = { version = "0.0.0", path = "../oea-logger" }
+oea-browser = { version = "0.0.0", path = "../oea-browser" }
 oea-vision = { version = "0.0.0", path = "../oea-vision" }
 oea-window = { workspace = true }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "native-tls", "query", "stream"] }

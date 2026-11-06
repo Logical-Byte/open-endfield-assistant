@@ -10,6 +10,8 @@ use tracing::{debug, warn};
 
 use oea_window::{ContentKind, TitleMatch, Window, WindowQuery};
 
+/// 一次性连接检查的需求开关，均为布尔值，可安全复制。
+#[derive(Debug, Clone, Copy)]
 pub struct Requirements {
     pub restore_if_minimized: bool,
     pub ensure_on_screen: bool,
@@ -83,8 +85,22 @@ pub struct Environment {
 }
 
 /// 按要求准备窗口并检查显示条件。所有调用都检查客户区尺寸有效性。
+///
+/// 同时接受 Windows 客户端与浏览器中的云游戏，客户端优先。
 pub fn connect(requirements: Requirements) -> Result<Environment, Error> {
-    let (target, window) = find_window().ok_or(Error::WindowUnavailable)?;
+    connect_with(requirements, None)
+}
+
+/// 只接受 Windows 客户端窗口，忽略浏览器中的云游戏。
+///
+/// 云游戏的网页视口仍可通过 `ContentKind::BrowserViewport` 读取，但调用方若已能直接控制
+/// 浏览器，就不应再用窗口截图重走一遍。
+pub fn connect_client(requirements: Requirements) -> Result<Environment, Error> {
+    connect_with(requirements, Some(Target::Desktop))
+}
+
+fn connect_with(requirements: Requirements, only: Option<Target>) -> Result<Environment, Error> {
+    let (target, window) = find_window(only).ok_or(Error::WindowUnavailable)?;
     debug!(?target, "已定位终末地窗口");
 
     if requirements.restore_if_minimized && !requirements.windowed_720p {
@@ -149,9 +165,10 @@ pub(crate) fn is_game_window_foreground() -> bool {
     })
 }
 
-fn find_window() -> Option<(Target, Window)> {
+fn find_window(only: Option<Target>) -> Option<(Target, Window)> {
     Target::ALL
         .into_iter()
+        .filter(|target| only.is_none_or(|required| *target == required))
         .find_map(|target| window_at(target.window_query()).map(|window| (target, window)))
 }
 

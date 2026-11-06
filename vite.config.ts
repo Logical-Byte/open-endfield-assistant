@@ -129,7 +129,8 @@ export default defineConfig(({ command }) => {
         : undefined,
       watch: {
         // 3. tell Vite to ignore watching `crates/oea`
-        ignored: ['**/crates/**', '**/target/**', '**/EBWebView/**'],
+        // `cache/` 里有 WebView2 与云游戏浏览器的运行期文件，被进程锁住时 watch 会直接报错。
+        ignored: ['**/crates/**', '**/target/**', '**/EBWebView/**', '**/cache/**'],
       },
     },
   };
