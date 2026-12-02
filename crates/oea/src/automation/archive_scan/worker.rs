@@ -14,6 +14,7 @@ use crate::{
     automation::{
         self, Clock, EventSink, Input, Ocr, ScreenCapture, StopToken, TemplateMatching,
         TemplateTarget, capabilities,
+        game_environment::{Connection, ConnectionSnapshot},
         runtime::{self, WorkerExit},
         session::Session,
         sound::{self, Cue},
@@ -34,6 +35,8 @@ pub(crate) struct Worker {
     ocr: Arc<Mutex<vision::ocr::OcrEngine>>,
     navigator: Arc<Navigator>,
     app_data: Arc<AppData>,
+    connection: Arc<Connection>,
+    source: ConnectionSnapshot,
 }
 
 impl Worker {
@@ -42,12 +45,16 @@ impl Worker {
         ocr: Arc<Mutex<vision::ocr::OcrEngine>>,
         navigator: Arc<Navigator>,
         app_data: Arc<AppData>,
+        connection: Arc<Connection>,
+        source: ConnectionSnapshot,
     ) -> Self {
         Self {
             settings,
             ocr,
             navigator,
             app_data,
+            connection,
+            source,
         }
     }
 }
@@ -78,10 +85,16 @@ fn execute_session(
         capabilities::Error::ExecutionFailed
     })?;
     let templates = TemplateLoader::new(paths.templates_dir());
-    let mut session = Session::connect(&worker.ocr, templates, stop)?;
+    let mut session = Session::connect(
+        Arc::clone(&worker.connection),
+        worker.source.clone(),
+        &worker.ocr,
+        templates,
+        stop,
+    )?;
 
     // 停止请求可能发生在连接过程中，不能让它被清除或跳过。
-    session.check_stop()?;
+    session.check_source()?;
 
     // 扫描需要点击游戏窗口，先确保窗口在前台（失败不阻断）。
     if let Err(error) = session.window.activate() {
@@ -101,7 +114,9 @@ fn execute_session(
     );
     // 扫描失败或停止时也收集统计，再向外传播结果。
     *capture = Some(captured_session.finish());
-    result
+    result?;
+    session.check_source()?;
+    Ok(())
 }
 
 /// 移动鼠标、进入档案库主界面，然后按顺序扫描全部档案分类对应的子界面。

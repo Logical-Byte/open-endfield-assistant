@@ -19,11 +19,15 @@ use std::time::Instant;
 use tracing::debug;
 
 /// 恢复最小化或最大化窗口，并通过游戏的 `Alt+Enter` 切换退出全屏。
-pub(crate) fn ensure_windowed(window: Window) -> anyhow::Result<()> {
+pub(crate) fn ensure_windowed(
+    window: Window,
+    before_input: impl FnOnce() -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
     activation::restore(window).context("恢复游戏窗口超时")?;
 
     if !is_windowed(window) {
         activation::activate_and_wait(window)?;
+        before_input()?;
         debug!("游戏窗口已获得前台焦点，发送 Alt+Enter 退出全屏");
         send_fullscreen_toggle()?;
         wait_for_windowed_transition(window).context("游戏未能完成退出全屏模式")?;

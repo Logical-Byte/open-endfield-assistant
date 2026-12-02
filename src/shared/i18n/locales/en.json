@@ -32,6 +32,7 @@
       "hdrEnabled": "HDR is enabled on the game display. Turn off HDR and try again.",
       "unsupportedResolution": "The game resolution {{width}}×{{height}} is unsupported. Use a 16:9 resolution.",
       "windowCannotResizeTo720p": "Could not switch the game to 1280×720 windowed mode. Check the logs and try again.",
+      "windowConnectionLost": "The game window connection was lost. Check the game window and try again.",
       "windowSizeChanged": "The game window changed from {{expectedWidth}}×{{expectedHeight}} to {{actualWidth}}×{{actualHeight}}. Start the task again.",
       "windowUnavailable": "The game window was not found. Open the game first."
     },
@@ -180,16 +181,21 @@
     "openDirectory": "Open log folder"
   },
   "monitor": {
-    "empty": "No game image yet. Open the game first.",
+    "browserCloud": "Cloud Endfield",
+    "connected": "Connected: {{title}}",
+    "connectionHint": "Open the Endfield client, or open Cloud Endfield in a browser and switch to its tab.",
+    "desktop": "Windows client",
+    "detected": "Window detected",
+    "disconnected": "Disconnected",
+    "empty": "No game image yet",
     "format": "Screenshot format",
-    "formatLabel": "Format",
     "frameRate": "Capture frame rate",
-    "frameRateLabel": "Frame rate",
-    "imageAlt": "Game window monitor",
-    "running": "Monitoring at {{fps}} FPS.",
-    "start": "Start monitoring",
-    "stop": "Stop monitoring",
-    "updated": "Monitoring at {{fps}} FPS. Last updated at {{time}}."
+    "imageAlt": "Game image",
+    "pause": "Pause preview",
+    "preview": "Game preview",
+    "previewPaused": "Game preview (paused)",
+    "resume": "Resume preview",
+    "title": "Game connection"
   },
   "nav": {
     "back": "Back",
@@ -197,7 +203,6 @@
     "menu": {
       "label": "Navigation menu"
     },
-    "monitor": "Monitor",
     "scan": "Archive scanning",
     "settings": "Settings",
     "sidebar": {

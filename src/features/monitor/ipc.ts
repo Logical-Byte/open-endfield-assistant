@@ -1,6 +1,6 @@
 //! Tauri 后端接口封装：类型安全地调用 Rust 命令、监听后端事件。
 
-import type { ScreenshotFormat } from '@/features/monitor/types/screenshot';
+import type { ConnectionStatus, ScreenshotFormat, ScreenshotFrame } from '@/shared/types/monitor';
 import { invoke } from '@tauri-apps/api/core';
 
 /**
@@ -11,6 +11,9 @@ export async function screenshot(
   width: number,
   height: number,
   format: ScreenshotFormat,
-): Promise<string> {
-  return await invoke<string>('screenshot', { width, height, format });
+): Promise<ScreenshotFrame> {
+  return await invoke<ScreenshotFrame>('screenshot', { width, height, format });
+}
+export async function getGameConnection(): Promise<ConnectionStatus> {
+  return await invoke<ConnectionStatus>('get_game_connection');
 }

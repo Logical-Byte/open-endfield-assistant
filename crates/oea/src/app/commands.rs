@@ -42,6 +42,15 @@ pub enum ScreenshotFormat {
     Webp,
 }
 
+#[derive(Serialize, TS)]
+#[ts(export, export_to = "monitor/")]
+pub struct ScreenshotFrame {
+    /// 截图所用游戏连接的版本。
+    revision: u32,
+    /// 编码后的图片数据，不含 data URL 前缀。
+    data: String,
+}
+
 impl ScreenshotFormat {
     /// 转换为 `image` crate 的编码格式。
     fn to_image_format(self) -> ImageFormat {
@@ -74,6 +83,11 @@ pub fn stop_automation(state: tauri::State<Controller>) -> automation::Status {
 #[tauri::command]
 pub fn get_automation_status(state: tauri::State<Controller>) -> automation::Status {
     state.automation_status()
+}
+
+#[tauri::command]
+pub fn get_game_connection(state: tauri::State<Controller>) -> game_environment::ConnectionStatus {
+    state.game_connection().snapshot().status()
 }
 
 /// 返回前端展示、纠错与导出需要的精简档案目录。
@@ -187,12 +201,24 @@ pub fn cdk_decrypt(encrypted: String) -> Result<String, String> {
 /// 本命令每次调用只执行一次截图；帧率控制、定时轮询等逻辑全部由前端负责。
 #[tauri::command]
 pub async fn screenshot(
+    state: tauri::State<'_, Controller>,
     width: u32,
     height: u32,
     format: ScreenshotFormat,
-) -> Result<String, ScreenshotError> {
-    let environment = game_environment::connect(game_environment::ConnectionMode::Monitor)
-        .map_err(|reason| ScreenshotError::GameEnvironment { reason })?;
+) -> Result<ScreenshotFrame, ScreenshotError> {
+    let connection = state.game_connection();
+    let snapshot = connection.snapshot();
+    let game_environment_error = |reason| ScreenshotError::GameEnvironment { reason };
+    let mode = game_environment::ConnectionMode::Monitor;
+    connection
+        .validate(&snapshot, mode)
+        .map_err(game_environment_error)?;
+    let environment = game_environment::connect_to(
+        snapshot.source().map_err(game_environment_error)?,
+        mode,
+        || Ok(()),
+    )
+    .map_err(game_environment_error)?;
 
     // 截图
     let raw = environment.window.screenshot().map_err(|error| {
@@ -204,7 +230,7 @@ pub async fn screenshot(
     let canonical = environment
         .transform
         .to_canonical_image(raw)
-        .map_err(|reason| ScreenshotError::GameEnvironment { reason })?;
+        .map_err(game_environment_error)?;
 
     // 缩放到指定尺寸
     let resized = imageops::resize(
@@ -229,7 +255,13 @@ pub async fn screenshot(
     })?;
 
     // `base64` 编码返回
-    Ok(STANDARD.encode(buf.into_inner()))
+    connection
+        .validate(&snapshot, mode)
+        .map_err(game_environment_error)?;
+    Ok(ScreenshotFrame {
+        revision: snapshot.revision,
+        data: STANDARD.encode(buf.into_inner()),
+    })
 }
 
 /// 写一条 TRACE 级日志到后端日志系统（进入文件 / 控制台，并广播给所有前端窗口）。
