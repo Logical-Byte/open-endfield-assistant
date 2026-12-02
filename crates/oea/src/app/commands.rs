@@ -10,7 +10,7 @@ use ts_rs::TS;
 
 use crate::{
     app_paths::AppPaths,
-    automation::{self, game_environment},
+    automation::{self, surface},
     controller::Controller,
     data::archive,
     platform, settings,
@@ -191,7 +191,7 @@ pub async fn screenshot(
     height: u32,
     format: ScreenshotFormat,
 ) -> Result<String, ScreenshotError> {
-    let environment = game_environment::connect(game_environment::ConnectionMode::Monitor)
+    let environment = surface::window::connect(surface::window::ConnectionMode::Monitor)
         .map_err(|reason| ScreenshotError::GameEnvironment { reason })?;
 
     // 截图

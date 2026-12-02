@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::{args::Rect, commands::Output};
-use oea_lib::automation::{self, game_environment};
+use oea_lib::automation::{self, surface};
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
 struct Settings {
@@ -46,12 +46,10 @@ struct Recognition {
 }
 
 /// 本地截图按生产规则校验分辨率并归一化，供档案标题 OCR 使用。
-fn normalize_screenshot(
-    image: image::RgbaImage,
-) -> Result<image::RgbaImage, game_environment::Error> {
+fn normalize_screenshot(image: image::RgbaImage) -> Result<image::RgbaImage, surface::Error> {
     let (width, height) = (image.width(), image.height());
-    game_environment::ResolutionTransform::new(
-        game_environment::Resolution::new(width, height)?,
+    surface::ResolutionTransform::new(
+        surface::Resolution::new(width, height)?,
         // 本地截图已经是裁剪好的游戏画面，内容区域等于整张图。
         oea_window::ContentRect {
             x: 0,

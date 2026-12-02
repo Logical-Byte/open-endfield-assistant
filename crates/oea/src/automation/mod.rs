@@ -19,11 +19,11 @@ mod cancellation;
 pub mod capabilities;
 mod error;
 mod events;
-pub mod game_environment;
 mod runtime;
 mod session;
 mod sound;
 mod stats;
+pub mod surface;
 pub mod template_loader;
 
 pub use archive_scan::OCR_ROI as ARCHIVE_TITLE_OCR_ROI;
@@ -35,9 +35,9 @@ pub use capabilities::{
 };
 pub use error::{Error, RuntimeError, WorkerError};
 pub(crate) use events::{Event, EventSink};
-pub use game_environment::Error as GameEnvironmentError;
 pub(crate) use runtime::Runtime;
 pub use runtime::{LastRun, RunOutcome, Status};
+pub use surface::Error as GameEnvironmentError;
 
 /// 用户可以启动的自动化任务种类。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize, TS)]

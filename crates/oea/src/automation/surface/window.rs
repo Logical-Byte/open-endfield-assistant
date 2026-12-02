@@ -1,14 +1,12 @@
-//! 游戏窗口连接、显示条件检查与识别坐标转换。
+//! 窗口查找、画面准备和系统键鼠输入。
 
-mod error;
-mod resolution;
-
-pub use error::Error;
-pub use resolution::{Resolution, ResolutionTransform};
-
+use image::RgbaImage;
+use oea_window::{ContentKind, InputPolicy, MouseButton, TitleMatch, Window, WindowQuery};
 use tracing::{debug, warn};
 
-use oea_window::{ContentKind, TitleMatch, Window, WindowQuery};
+use crate::automation::{Key, Point720p, capabilities};
+
+use super::{Error, GameSurface, Resolution, ResolutionTransform};
 
 /// 游戏连接的用途，同时确定允许的窗口副作用与显示条件检查。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,5 +146,60 @@ fn find_matching_window(query: WindowQuery<'static>) -> Option<Window> {
             debug!(error = ?error, "定位游戏窗口失败");
             None
         }
+    }
+}
+
+/// Windows 客户端或普通浏览器窗口。输入使用系统键鼠。
+pub(super) struct WindowSurface {
+    window: Window,
+    input: oea_window::Input,
+    transform: ResolutionTransform,
+    resolution: Resolution,
+}
+
+impl WindowSurface {
+    pub(super) fn new(environment: Environment) -> Self {
+        let input = InputPolicy::default().bind(environment.window);
+        Self {
+            window: environment.window,
+            input,
+            transform: environment.transform,
+            resolution: environment.resolution,
+        }
+    }
+}
+
+impl GameSurface for WindowSurface {
+    fn resolution(&self) -> Resolution {
+        self.resolution
+    }
+
+    fn screenshot(&mut self) -> Result<RgbaImage, capabilities::Error> {
+        let raw = self.window.screenshot().map_err(|error| {
+            debug!(error = ?error, "游戏截图失败");
+            capabilities::Error::CaptureFailed
+        })?;
+        Ok(self.transform.to_canonical_image(raw)?)
+    }
+
+    fn click(&mut self, point: Point720p) -> anyhow::Result<()> {
+        let point = self.transform.to_client_point(point);
+        self.input.click(MouseButton::Left, point)
+    }
+
+    fn press_key(&mut self, key: Key) -> anyhow::Result<()> {
+        let virtual_key = match key {
+            Key::Escape => 0x1B,
+        };
+        self.input.press_key(virtual_key)
+    }
+
+    fn move_mouse(&mut self, point: Point720p) -> anyhow::Result<()> {
+        let point = self.transform.to_client_point(point);
+        self.input.move_mouse(point)
+    }
+
+    fn activate(&mut self) -> anyhow::Result<()> {
+        self.window.activate()
     }
 }

@@ -5,7 +5,7 @@ use std::{path::PathBuf, thread, time::Duration};
 use image::RgbaImage;
 use oea_lib::automation::{
     Clock, Input, Key, Point720p, ScreenCapture, TemplateMatch, TemplateMatching, TemplateTarget,
-    capabilities, game_environment::ResolutionTransform, template_loader::TemplateLoader,
+    capabilities, surface::ResolutionTransform, template_loader::TemplateLoader,
 };
 use oea_vision as vision;
 use oea_window::{InputPolicy, MouseButton, Window};
@@ -27,10 +27,10 @@ impl Connection {
 pub(super) fn connect() -> Result<Connection, commands::Error> {
     #[cfg(windows)]
     {
-        use oea_lib::automation::game_environment;
+        use oea_lib::automation::surface::window;
 
-        let environment = game_environment::connect(game_environment::ConnectionMode::Automation)
-            .map_err(anyhow::Error::new)?;
+        let environment =
+            window::connect(window::ConnectionMode::Automation).map_err(anyhow::Error::new)?;
         Ok(Connection {
             window: environment.window,
             transform: environment.transform,

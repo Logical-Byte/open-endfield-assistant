@@ -14,7 +14,7 @@ use tauri::{AppHandle, Manager};
 use tracing::debug;
 
 #[cfg(windows)]
-use crate::automation::game_environment;
+use crate::automation::surface::window;
 use crate::{controller::Controller, platform};
 #[cfg(windows)]
 use oea_window::Window;
@@ -62,7 +62,7 @@ impl TaskHotkeyScope {
             if self.app_window.is_foreground().unwrap_or(false) {
                 return true;
             }
-            game_environment::is_game_window_foreground()
+            window::is_game_window_foreground()
         }
         #[cfg(not(windows))]
         {
