@@ -8,6 +8,7 @@ import {
   settingsSections,
 } from '@/app/sectionNavigation';
 import { useAppI18n } from '@/shared/i18n';
+import { gameConnection } from '@/features/monitor/connection';
 import type { NavigationMenuItem } from '@nuxt/ui';
 import { useColorMode, useEventListener } from '@vueuse/core';
 import { computed, ref, useTemplateRef, watch } from 'vue';
@@ -18,6 +19,12 @@ import SidebarNavigation from './SidebarNavigation.vue';
 const { t } = useAppI18n();
 const colorMode = useColorMode();
 const route = useRoute();
+const connectionDetails = computed((): boolean => route.path === '/monitor');
+const connectionLabel = computed((): string =>
+  gameConnection.value.state === 'connected'
+    ? t('monitor.connected', { title: gameConnection.value.title })
+    : t('monitor.disconnected'),
+);
 const sectionPage = computed(() => route.path === '/help' || route.path === '/settings');
 const returnTo = ref('/');
 // 只记录主页面，分类间切换不改变返回目标，也不触碰侧栏的宽度状态。
@@ -137,7 +144,6 @@ function handleFocusOut(event: FocusEvent): void {
 const navigationItems = computed<NavigationMenuItem[]>(() => [
   { label: t('nav.scan'), icon: 'i-lucide-scan-line', to: '/', exact: true },
   { label: t('nav.logs'), icon: 'i-lucide-scroll-text', to: '/log' },
-  { label: t('nav.monitor'), icon: 'i-lucide-monitor-play', to: '/monitor' },
 ]);
 </script>
 
@@ -249,6 +255,30 @@ const navigationItems = computed<NavigationMenuItem[]>(() => [
                   appPresentation.variant === AppVariant.Dev ? 'dev' : `v${appPresentation.version}`
                 }}</span>
               </div>
+            </div>
+            <div v-if="!sectionPage" class="px-2">
+              <SidebarItem
+                :active="connectionDetails"
+                :class="connectionDetails && 'text-highlighted! before:bg-accented!'"
+                :collapsed="collapsed"
+                icon="i-lucide-circle"
+                :label="connectionLabel"
+                :title="collapsed ? undefined : connectionLabel"
+                to="/monitor"
+                :tooltip="connectionLabel"
+              >
+                <template #icon>
+                  <span
+                    aria-hidden="true"
+                    class="size-2.5 rounded-full ring-3"
+                    :class="
+                      gameConnection.state === 'connected'
+                        ? 'bg-success ring-success/20'
+                        : 'bg-warning ring-warning/20'
+                    "
+                  />
+                </template>
+              </SidebarItem>
             </div>
             <SidebarNavigation
               :collapsed="collapsed"

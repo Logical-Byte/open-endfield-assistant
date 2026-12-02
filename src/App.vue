@@ -6,6 +6,7 @@ import { initScannedItems } from '@/features/archiveScan/scannedItems';
 import { initAutomationState } from '@/features/automation/state';
 import { initArchiveCatalog } from '@/features/gameData/archiveCatalog';
 import { initLogState } from '@/features/log/logState';
+import { useGameConnectionPolling } from '@/features/monitor/connection';
 import {
   initOeaSettings,
   markSettingsUnsupported,
@@ -36,6 +37,7 @@ watch(
 const componentLocale = computed(() => (locale.value === 'zh-CN' ? zh_cn : en));
 const route = useRoute();
 const router = useRouter();
+useGameConnectionPolling();
 // 扫描提示也能触发设置保存，失败通知放在应用层以覆盖设置页以外的操作。
 watch(settingsSaveError, (error) => {
   if (error) {

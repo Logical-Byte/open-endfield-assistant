@@ -6,6 +6,7 @@ use ts_rs::TS;
 ///
 /// 由 `kind` 区分原因：
 /// - `windowUnavailable`：未能取得游戏窗口或窗口尺寸。
+/// - `windowConnectionLost`：本次使用的游戏来源已经失效。
 /// - `windowCannotResizeTo720p`：未能自动将游戏调整为 1280×720 窗口模式。
 /// - `hdrEnabled`：游戏显示器开启 HDR，截图颜色无法保证。
 /// - `unsupportedResolution`：游戏窗口分辨率不支持，`width` / `height` 为观察到的像素尺寸。
@@ -16,6 +17,7 @@ use ts_rs::TS;
 #[ts(export, export_to = "errors/", rename = "GameEnvironmentError")]
 pub enum Error {
     WindowUnavailable,
+    WindowConnectionLost,
     WindowCannotResizeTo720p,
     HdrEnabled,
     UnsupportedResolution {
@@ -40,6 +42,7 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::WindowUnavailable => write!(f, "未找到游戏窗口，请先打开游戏"),
+            Self::WindowConnectionLost => write!(f, "游戏窗口连接已失效，请确认游戏窗口后重试"),
             Self::WindowCannotResizeTo720p => {
                 write!(f, "自动调整游戏为 1280×720 窗口模式失败，请查看日志后重试")
             }

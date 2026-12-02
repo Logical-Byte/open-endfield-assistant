@@ -33,7 +33,7 @@ pub(crate) fn request_activation(window: Window) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub(super) fn activate_and_wait(window: Window) -> anyhow::Result<()> {
+pub(crate) fn activate_and_wait(window: Window) -> anyhow::Result<()> {
     let request = request_activation(window);
     // 跨输入队列激活异步完成，以实际前台窗口为准。
     wait_until(|| Ok(is_foreground(window)))
