@@ -1,12 +1,12 @@
 //! 窗口查找、画面准备和系统键鼠输入。
 
-use image::RgbaImage;
+use image::{RgbaImage, imageops};
 use oea_window::{ContentKind, InputPolicy, MouseButton, TitleMatch, Window, WindowQuery};
 use tracing::{debug, warn};
 
-use crate::automation::{Key, Point720p, capabilities};
+use crate::automation::{Key, Point720p};
 
-use super::{Error, GameSurface, Resolution, ResolutionTransform};
+use super::{CaptureError, Error, GameSurface, Resolution, ResolutionTransform, ScreenshotSize};
 
 /// 游戏连接的用途，同时确定允许的窗口副作用与显示条件检查。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,15 +64,8 @@ impl Target {
     }
 }
 
-pub struct Environment {
-    pub window: Window,
-    pub resolution: Resolution,
-    /// 720p 识别坐标与窗口客户区物理坐标之间的转换。
-    pub transform: ResolutionTransform,
-}
-
 /// 按连接用途准备窗口并检查显示条件。所有调用都检查客户区与内容区域尺寸有效性。
-pub fn connect(mode: ConnectionMode) -> Result<Environment, Error> {
+pub fn connect(mode: ConnectionMode) -> Result<WindowSurface, Error> {
     let (target, window) = find_window().ok_or(Error::WindowUnavailable)?;
     debug!(?target, "已定位终末地窗口");
 
@@ -116,8 +109,9 @@ pub fn connect(mode: ConnectionMode) -> Result<Environment, Error> {
 
     let transform = ResolutionTransform::new(client, content)?;
 
-    Ok(Environment {
+    Ok(WindowSurface {
         window,
+        input: InputPolicy::default().bind(window),
         resolution,
         transform,
     })
@@ -150,7 +144,7 @@ fn find_matching_window(query: WindowQuery<'static>) -> Option<Window> {
 }
 
 /// Windows 客户端或普通浏览器窗口。输入使用系统键鼠。
-pub(super) struct WindowSurface {
+pub struct WindowSurface {
     window: Window,
     input: oea_window::Input,
     transform: ResolutionTransform,
@@ -158,28 +152,37 @@ pub(super) struct WindowSurface {
 }
 
 impl WindowSurface {
-    pub(super) fn new(environment: Environment) -> Self {
-        let input = InputPolicy::default().bind(environment.window);
-        Self {
-            window: environment.window,
-            input,
-            transform: environment.transform,
-            resolution: environment.resolution,
-        }
+    pub(super) fn resolution(&self) -> Resolution {
+        self.resolution
+    }
+
+    /// 返回窗口客户区的物理像素尺寸，供开发者 CLI 报告连接结果。
+    pub fn client_size(&self) -> (u32, u32) {
+        self.transform.client_resolution().dimensions()
     }
 }
 
 impl GameSurface for WindowSurface {
-    fn resolution(&self) -> Resolution {
-        self.resolution
-    }
-
-    fn screenshot(&mut self) -> Result<RgbaImage, capabilities::Error> {
+    fn screenshot_with_size(&mut self, size: ScreenshotSize) -> Result<RgbaImage, CaptureError> {
         let raw = self.window.screenshot().map_err(|error| {
             debug!(error = ?error, "游戏截图失败");
-            capabilities::Error::CaptureFailed
+            CaptureError::CaptureFailed
         })?;
-        Ok(self.transform.to_canonical_image(raw)?)
+        match size {
+            ScreenshotSize::Canonical => self.transform.to_canonical_image(raw),
+            ScreenshotSize::Native => self.transform.to_content_image(raw),
+            ScreenshotSize::Exact { width, height } => {
+                self.transform.to_canonical_image(raw).map(|image| {
+                    imageops::resize(
+                        &image,
+                        width.max(1),
+                        height.max(1),
+                        imageops::FilterType::Triangle,
+                    )
+                })
+            }
+        }
+        .map_err(CaptureError::GameEnvironment)
     }
 
     fn click(&mut self, point: Point720p) -> anyhow::Result<()> {

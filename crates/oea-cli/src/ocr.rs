@@ -45,22 +45,6 @@ struct Recognition {
     score: f32,
 }
 
-/// 本地截图按生产规则校验分辨率并归一化，供档案标题 OCR 使用。
-fn normalize_screenshot(image: image::RgbaImage) -> Result<image::RgbaImage, surface::Error> {
-    let (width, height) = (image.width(), image.height());
-    surface::ResolutionTransform::new(
-        surface::Resolution::new(width, height)?,
-        // 本地截图已经是裁剪好的游戏画面，内容区域等于整张图。
-        oea_window::ContentRect {
-            x: 0,
-            y: 0,
-            width,
-            height,
-        },
-    )?
-    .to_canonical_image(image)
-}
-
 pub(super) fn recognize(
     input: &Path,
     models: &Path,
@@ -110,7 +94,7 @@ pub(super) fn recognize(
             .with_context(|| format!("读取图片 {}", path.display()))?
             .to_rgba8();
         if archive_title {
-            image = normalize_screenshot(image)?;
+            image = surface::normalize_game_image(image)?;
         }
         let size = [image.width(), image.height()];
         let region = if archive_title {

@@ -3,14 +3,17 @@
 use std::{fs, io::Cursor};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use image::{ImageFormat, imageops};
+use image::ImageFormat;
 use serde::{Deserialize, Serialize};
 use tracing::{debug, error, info, trace, warn};
 use ts_rs::TS;
 
 use crate::{
     app_paths::AppPaths,
-    automation::{self, surface},
+    automation::{
+        self,
+        surface::{self, CaptureError, GameSurface, ScreenshotSize},
+    },
     controller::Controller,
     data::archive,
     platform, settings,
@@ -191,28 +194,14 @@ pub async fn screenshot(
     height: u32,
     format: ScreenshotFormat,
 ) -> Result<String, ScreenshotError> {
-    let environment = surface::window::connect(surface::window::ConnectionMode::Monitor)
+    let mut surface = surface::window::connect(surface::window::ConnectionMode::Monitor)
         .map_err(|reason| ScreenshotError::GameEnvironment { reason })?;
-
-    // 截图
-    let raw = environment.window.screenshot().map_err(|error| {
-        debug!(error = ?error, width, height, format = ?format, "游戏截图失败");
-        ScreenshotError::CaptureFailed
-    })?;
-
-    // 裁出游戏画面区域并归一化到 1280×720：云游戏还需要排除浏览器工具栏。
-    let canonical = environment
-        .transform
-        .to_canonical_image(raw)
-        .map_err(|reason| ScreenshotError::GameEnvironment { reason })?;
-
-    // 缩放到指定尺寸
-    let resized = imageops::resize(
-        &canonical,
-        width.max(1),
-        height.max(1),
-        imageops::FilterType::Triangle,
-    );
+    let resized = surface
+        .screenshot_with_size(ScreenshotSize::Exact { width, height })
+        .map_err(|error| match error {
+            CaptureError::GameEnvironment(reason) => ScreenshotError::GameEnvironment { reason },
+            CaptureError::CaptureFailed => ScreenshotError::CaptureFailed,
+        })?;
 
     // 按格式编码（JPEG 不支持 alpha 通道，先转 RGB 再编码）
     let image_format = format.to_image_format();

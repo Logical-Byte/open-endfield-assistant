@@ -5,36 +5,21 @@ use std::{path::PathBuf, thread, time::Duration};
 use image::RgbaImage;
 use oea_lib::automation::{
     Clock, Input, Key, Point720p, ScreenCapture, TemplateMatch, TemplateMatching, TemplateTarget,
-    capabilities, surface::ResolutionTransform, template_loader::TemplateLoader,
+    capabilities,
+    surface::{GameSurface, window::WindowSurface},
+    template_loader::TemplateLoader,
 };
 use oea_vision as vision;
-use oea_window::{InputPolicy, MouseButton, Window};
 use tracing::debug;
 
 use super::commands;
 
-pub(super) struct Connection {
-    window: Window,
-    transform: ResolutionTransform,
-}
-
-impl Connection {
-    pub(super) fn client_size(&self) -> (u32, u32) {
-        self.transform.client_resolution().dimensions()
-    }
-}
-
-pub(super) fn connect() -> Result<Connection, commands::Error> {
+pub(super) fn connect() -> Result<WindowSurface, commands::Error> {
     #[cfg(windows)]
     {
         use oea_lib::automation::surface::window;
 
-        let environment =
-            window::connect(window::ConnectionMode::Automation).map_err(anyhow::Error::new)?;
-        Ok(Connection {
-            window: environment.window,
-            transform: environment.transform,
-        })
+        Ok(window::connect(window::ConnectionMode::Automation).map_err(anyhow::Error::new)?)
     }
     #[cfg(not(windows))]
     {
@@ -48,45 +33,16 @@ pub(super) fn connect() -> Result<Connection, commands::Error> {
     }
 }
 
-pub(super) struct Capture {
-    window: Window,
-    transform: ResolutionTransform,
-}
-
-impl Capture {
-    pub(super) fn new(connection: Connection) -> Self {
-        Self {
-            window: connection.window,
-            transform: connection.transform,
-        }
-    }
-}
-
-impl ScreenCapture for Capture {
-    fn screenshot(&mut self) -> Result<RgbaImage, capabilities::Error> {
-        let raw = self.window.screenshot().map_err(|error| {
-            debug!(error = ?error, "游戏截图失败");
-            capabilities::Error::CaptureFailed
-        })?;
-        self.transform
-            .to_canonical_image(raw)
-            .map_err(capabilities::Error::from)
-    }
-}
-
 /// 导航器需要的四种能力。截图命令无需创建输入器或模板缓存。
 pub(super) struct NavigationContext {
-    capture: Capture,
-    input: oea_window::Input,
+    surface: WindowSurface,
     templates: TemplateLoader,
 }
 
 impl NavigationContext {
-    pub(super) fn new(connection: Connection, templates_root: impl Into<PathBuf>) -> Self {
-        let input = InputPolicy::default().bind(connection.window);
+    pub(super) fn new(surface: WindowSurface, templates_root: impl Into<PathBuf>) -> Self {
         Self {
-            capture: Capture::new(connection),
-            input,
+            surface,
             templates: TemplateLoader::new(templates_root),
         }
     }
@@ -94,43 +50,35 @@ impl NavigationContext {
 
 impl ScreenCapture for NavigationContext {
     fn screenshot(&mut self) -> Result<RgbaImage, capabilities::Error> {
-        self.capture.screenshot()
+        self.surface.screenshot().map_err(capabilities::Error::from)
     }
 }
 
 impl Input for NavigationContext {
     fn click(&mut self, point: Point720p) -> Result<(), capabilities::Error> {
-        let point = self.capture.transform.to_client_point(point);
-        self.input
-            .click(MouseButton::Left, point)
-            .map_err(|error| {
-                debug!(?point, error = ?error, "点击游戏窗口失败");
-                capabilities::Error::ExecutionFailed
-            })?;
+        self.surface.click(point).map_err(|error| {
+            debug!(?point, error = ?error, "点击游戏窗口失败");
+            capabilities::Error::ExecutionFailed
+        })?;
         // 保持生产输入的点击后等待与鼠标归位，避免悬停影响后续识别。
         thread::sleep(Duration::from_millis(50));
         self.move_mouse_to_safe_position()
     }
 
     fn press_key(&mut self, key: Key) -> Result<(), capabilities::Error> {
-        let vk_code = match key {
-            Key::Escape => 0x1B,
-        };
-        self.input.press_key(vk_code).map_err(|error| {
+        self.surface.press_key(key).map_err(|error| {
             debug!(?key, error = ?error, "发送游戏按键失败");
             capabilities::Error::ExecutionFailed
         })
     }
 
     fn move_mouse_to_safe_position(&mut self) -> Result<(), capabilities::Error> {
-        let point = self
-            .capture
-            .transform
-            .to_client_point(Point720p { x: 640, y: 360 });
-        self.input.move_mouse(point).map_err(|error| {
-            debug!(error = ?error, "移动游戏鼠标失败");
-            capabilities::Error::ExecutionFailed
-        })
+        self.surface
+            .move_mouse(Point720p { x: 640, y: 360 })
+            .map_err(|error| {
+                debug!(error = ?error, "移动游戏鼠标失败");
+                capabilities::Error::ExecutionFailed
+            })
     }
 }
 

@@ -22,7 +22,7 @@ const SAFE_MOUSE_POSITION: Point720p = Point720p { x: 640, y: 360 };
 impl ScreenCapture for Session {
     fn screenshot(&mut self) -> Result<RgbaImage, capabilities::Error> {
         self.check_stop()?;
-        self.surface.screenshot()
+        self.surface.screenshot().map_err(capabilities::Error::from)
     }
 }
 

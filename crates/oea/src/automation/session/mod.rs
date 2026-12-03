@@ -7,7 +7,6 @@ mod capability_impls;
 use std::sync::{Arc, Mutex};
 
 use oea_vision as vision;
-use tracing::info;
 
 use crate::automation::{
     StopToken, capabilities, is_stop_requested,
@@ -33,7 +32,6 @@ impl Session {
         stop: StopToken,
     ) -> Result<Self, capabilities::Error> {
         let surface = surface::connect_surface()?;
-        info!("游戏分辨率: {}", surface.resolution());
 
         Ok(Self {
             surface,
