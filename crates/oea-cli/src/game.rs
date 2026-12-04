@@ -33,7 +33,7 @@ pub(super) fn connect() -> Result<WindowSurface, commands::Error> {
     }
 }
 
-/// 导航器需要的四种能力。截图命令无需创建输入器或模板缓存。
+/// 为导航器组合游戏画面、模板缓存和时钟。
 pub(super) struct NavigationContext {
     surface: WindowSurface,
     templates: TemplateLoader,
