@@ -20,13 +20,27 @@ use super::Session;
 /// 720p 基准坐标中的画面中心，避免鼠标悬停干扰后续识别。
 const SAFE_MOUSE_POSITION: Point720p = Point720p { x: 640, y: 360 };
 
+impl Session {
+    fn prepare_input(&self) -> Result<(), capabilities::Error> {
+        self.check_source()?;
+        let activation = self.window.activate_and_wait();
+        // 切换到前台可能需要等待，发送输入前重新确认原窗口仍可用。
+        self.check_source()?;
+        activation.map_err(|error| {
+            debug!(error = ?error, "无法使游戏窗口获得前台焦点");
+            capabilities::Error::ExecutionFailed
+        })
+    }
+}
+
 impl ScreenCapture for Session {
     fn screenshot(&mut self) -> Result<RgbaImage, capabilities::Error> {
-        self.check_stop()?;
+        self.check_source()?;
         let raw = self.window.screenshot().map_err(|error| {
             debug!(error = ?error, "游戏截图失败");
             capabilities::Error::CaptureFailed
         })?;
+        self.check_source()?;
         self.resolution_transform
             .to_canonical_image(raw)
             .map_err(capabilities::Error::from)
@@ -35,7 +49,7 @@ impl ScreenCapture for Session {
 
 impl Input for Session {
     fn click(&mut self, point: Point720p) -> Result<(), capabilities::Error> {
-        self.check_stop()?;
+        self.prepare_input()?;
         let point = self.resolution_transform.to_client_point(point);
         self.input
             .click(MouseButton::Left, point)
@@ -48,7 +62,7 @@ impl Input for Session {
     }
 
     fn press_key(&mut self, key: Key) -> Result<(), capabilities::Error> {
-        self.check_stop()?;
+        self.prepare_input()?;
         let vk_code = match key {
             Key::Escape => 0x1B,
         };
@@ -59,6 +73,7 @@ impl Input for Session {
     }
 
     fn move_mouse_to_safe_position(&mut self) -> Result<(), capabilities::Error> {
+        self.prepare_input()?;
         let point = self
             .resolution_transform
             .to_client_point(SAFE_MOUSE_POSITION);

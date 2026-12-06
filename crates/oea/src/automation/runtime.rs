@@ -84,6 +84,7 @@ pub(crate) struct Runtime {
 
 struct RuntimeState {
     status: Status,
+    uses_game_source: bool,
     /// 当前运行的停止令牌。每次成功 `claim` 都创建一个新的令牌。
     stop: Option<StopToken>,
 }
@@ -94,6 +95,7 @@ impl RuntimeState {
             last_run: Some(last_run),
         };
         self.stop = None;
+        self.uses_game_source = false;
     }
 }
 
@@ -103,6 +105,7 @@ impl Runtime {
         Self {
             state: Mutex::new(RuntimeState {
                 status: Status::Idle { last_run: None },
+                uses_game_source: false,
                 stop: None,
             }),
             events,
@@ -113,9 +116,10 @@ impl Runtime {
     pub(crate) fn start(
         self: &Arc<Self>,
         task_kind: TaskKind,
+        uses_game_source: bool,
         worker_factory: impl FnOnce() -> Box<dyn Worker>,
     ) {
-        let Some(stop) = self.claim_start(task_kind) else {
+        let Some(stop) = self.claim_start(task_kind, uses_game_source) else {
             warn!("自动化任务正在运行中，忽略重复的启动请求");
             return;
         };
@@ -177,7 +181,11 @@ impl Runtime {
         self.state.lock().unwrap().status.clone()
     }
 
-    fn claim_start(&self, task_kind: TaskKind) -> Option<StopToken> {
+    pub(crate) fn uses_game_source(&self) -> bool {
+        self.state.lock().unwrap().uses_game_source
+    }
+
+    fn claim_start(&self, task_kind: TaskKind, uses_game_source: bool) -> Option<StopToken> {
         let mut state = self.state.lock().unwrap();
         if state.status.is_active() {
             return None;
@@ -185,6 +193,7 @@ impl Runtime {
 
         let stop = new_stop_token();
         state.status = Status::Running { task_kind };
+        state.uses_game_source = uses_game_source;
         state.stop = Some(Arc::clone(&stop));
         Some(stop)
     }
@@ -247,7 +256,7 @@ impl Runtime {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::sync::{Arc, mpsc};
 
     use crate::automation;
     use crate::automation::{
@@ -269,6 +278,39 @@ mod tests {
         }
     }
 
+    struct WaitingWorker(mpsc::Receiver<()>);
+
+    impl Worker for WaitingWorker {
+        fn run(self: Box<Self>, _stop: StopToken, _events: Arc<dyn EventSink>) -> WorkerExit {
+            self.0.recv().unwrap();
+            WorkerExit {
+                result: Ok(()),
+                capture: None,
+            }
+        }
+    }
+
+    #[test]
+    fn keeps_game_source_reserved_until_real_worker_exits() {
+        for uses_game_source in [true, false] {
+            let events = Arc::new(RecordingEventSink::default());
+            let runtime = Arc::new(Runtime::new(Arc::clone(&events)));
+            let (finish, wait_for_finish) = mpsc::channel();
+
+            runtime.start(TaskKind::ArchiveScan, uses_game_source, || {
+                Box::new(WaitingWorker(wait_for_finish))
+            });
+            assert_eq!(runtime.uses_game_source(), uses_game_source);
+
+            runtime.stop();
+            assert_eq!(runtime.uses_game_source(), uses_game_source);
+
+            finish.send(()).unwrap();
+            events.wait_for_events(3);
+            assert!(!runtime.uses_game_source());
+        }
+    }
+
     #[test]
     fn publishes_lifecycle_events_without_tauri() {
         for (result, outcome) in [
@@ -281,11 +323,20 @@ mod tests {
                 Err(automation::capabilities::Error::ExecutionFailed.into()),
                 serde_json::json!({"status": "failed", "error": {"scope": "worker", "kind": "capability", "reason": {"kind": "executionFailed"}}}),
             ),
+            (
+                Err(automation::capabilities::Error::from(
+                    automation::GameEnvironmentError::WindowConnectionLost,
+                )
+                .into()),
+                serde_json::json!({"status": "failed", "error": {"scope": "worker", "kind": "capability", "reason": {"kind": "gameEnvironment", "reason": {"kind": "windowConnectionLost"}}}}),
+            ),
         ] {
             let events = Arc::new(RecordingEventSink::default());
             let runtime = Arc::new(Runtime::new(Arc::clone(&events)));
 
-            runtime.start(TaskKind::ArchiveScan, || Box::new(FinishingWorker(result)));
+            runtime.start(TaskKind::ArchiveScan, false, || {
+                Box::new(FinishingWorker(result))
+            });
 
             let statuses: Vec<_> = events
                 .wait_for_events(2)

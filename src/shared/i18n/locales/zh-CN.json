@@ -32,6 +32,7 @@
       "hdrEnabled": "游戏所在显示器已开启 HDR，请关闭 HDR 后重试。",
       "unsupportedResolution": "游戏分辨率 {{width}}×{{height}} 不支持，请使用 16:9 分辨率。",
       "windowCannotResizeTo720p": "自动调整游戏为 1280×720 窗口模式失败，请查看日志后重试。",
+      "windowConnectionLost": "游戏窗口连接已失效，请确认游戏窗口后重试。",
       "windowSizeChanged": "游戏窗口尺寸由 {{expectedWidth}}×{{expectedHeight}} 变为 {{actualWidth}}×{{actualHeight}}，请重新开始任务。",
       "windowUnavailable": "未找到游戏窗口，请先打开游戏。"
     },
@@ -180,16 +181,21 @@
     "openDirectory": "打开日志文件目录"
   },
   "monitor": {
-    "empty": "尚无游戏画面，请先启动游戏。",
+    "browserCloud": "云终末地",
+    "connected": "已连接：{{title}}",
+    "connectionHint": "打开终末地客户端，或在浏览器中打开云终末地并切到对应标签页。",
+    "desktop": "Windows 客户端",
+    "detected": "已检测到窗口",
+    "disconnected": "未连接",
+    "empty": "暂无游戏画面",
     "format": "截图格式",
-    "formatLabel": "格式",
     "frameRate": "截图帧率",
-    "frameRateLabel": "帧率",
-    "imageAlt": "游戏画面监控",
-    "running": "正以 {{fps}} FPS 监控。",
-    "start": "开始监控",
-    "stop": "停止监控",
-    "updated": "正以 {{fps}} FPS 监控，最近更新于 {{time}}。"
+    "imageAlt": "游戏画面",
+    "pause": "暂停预览",
+    "preview": "画面预览",
+    "previewPaused": "画面预览（已暂停）",
+    "resume": "继续预览",
+    "title": "游戏连接"
   },
   "nav": {
     "back": "返回",
@@ -197,7 +203,6 @@
     "menu": {
       "label": "导航菜单"
     },
-    "monitor": "监控",
     "scan": "档案扫描",
     "settings": "设置",
     "sidebar": {

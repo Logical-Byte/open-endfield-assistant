@@ -13,8 +13,6 @@ use std::{
 use tauri::{AppHandle, Manager};
 use tracing::debug;
 
-#[cfg(windows)]
-use crate::automation::game_environment;
 use crate::{controller::Controller, platform};
 #[cfg(windows)]
 use oea_window::Window;
@@ -35,7 +33,7 @@ const EXIT_HOTKEY: platform::hotkey::KeyEvent = platform::hotkey::KeyEvent {
     modifiers: platform::hotkey::ALT_MODIFIER,
 };
 
-/// 任务热键的适用范围：OEA 主窗口或游戏窗口位于前台。
+/// OEA 位于前台时可使用任务热键，其他窗口由连接状态判断。
 pub(super) struct TaskHotkeyScope {
     #[cfg(windows)]
     app_window: Window,
@@ -56,13 +54,10 @@ impl TaskHotkeyScope {
         }
     }
 
-    fn is_active(&self) -> bool {
+    fn app_is_foreground(&self) -> bool {
         #[cfg(windows)]
         {
-            if self.app_window.is_foreground().unwrap_or(false) {
-                return true;
-            }
-            game_environment::is_game_window_foreground()
+            self.app_window.is_foreground().unwrap_or(false)
         }
         #[cfg(not(windows))]
         {
@@ -94,11 +89,9 @@ pub(super) fn spawn_dispatcher(
                     let controller = app_handle.state::<Controller>();
                     controller.quit(&app_handle);
                 } else if key_event == TOGGLE_MAIN_TASK_HOTKEY {
-                    if scope.is_active() {
-                        let controller = app_handle.state::<Controller>();
-                        controller.toggle_archive_scan();
-                    } else {
-                        debug!("前台窗口不是终末地或者 OEA，忽略热键");
+                    let controller = app_handle.state::<Controller>();
+                    if !controller.toggle_archive_scan_from_hotkey(scope.app_is_foreground()) {
+                        debug!("前台窗口不是当前连接的游戏窗口或者 OEA，忽略热键");
                     }
                 }
             }

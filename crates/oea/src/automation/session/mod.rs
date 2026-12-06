@@ -11,7 +11,7 @@ use tracing::info;
 
 use crate::automation::{
     StopToken, capabilities,
-    game_environment::{self, ResolutionTransform},
+    game_environment::{self, Connection, ConnectionSnapshot, ResolutionTransform},
     is_stop_requested,
     template_loader::TemplateLoader,
 };
@@ -21,6 +21,8 @@ use oea_window::{InputPolicy, Window};
 pub struct Session {
     /// 游戏窗口句柄（前台判定 / 日志用）
     pub window: Window,
+    connection: Arc<Connection>,
+    source: ConnectionSnapshot,
     /// 720p 识别坐标与游戏窗口物理坐标之间的转换
     resolution_transform: ResolutionTransform,
     /// 绑定游戏窗口和默认策略的输入器。
@@ -35,26 +37,46 @@ pub struct Session {
 
 impl Session {
     /// 连接游戏窗口并创建会话。
-    pub fn connect(
+    pub(crate) fn connect(
+        connection: Arc<Connection>,
+        source: ConnectionSnapshot,
         ocr: &Arc<Mutex<vision::ocr::OcrEngine>>,
         templates: TemplateLoader,
         stop: StopToken,
     ) -> Result<Self, capabilities::Error> {
-        let environment = game_environment::connect(game_environment::ConnectionMode::Automation)?;
+        let mode = game_environment::ConnectionMode::Automation;
+        connection.validate(&source, mode)?;
+        let environment = game_environment::connect_to(source.source()?, mode, || {
+            connection.validate(&source, mode)
+        });
+        connection.validate(&source, mode)?;
+        let environment = environment?;
         info!("游戏分辨率: {}", environment.resolution);
         let window = environment.window;
         let resolution_transform = environment.transform;
 
-        let input = InputPolicy::default().bind(window);
+        let input = InputPolicy::builder()
+            .activate_before_input(false)
+            .build()
+            .bind(window);
 
         Ok(Self {
             window,
+            connection,
+            source,
             input,
             ocr: Arc::clone(ocr),
             templates,
             resolution_transform,
             stop,
         })
+    }
+
+    pub(super) fn check_source(&self) -> Result<(), capabilities::Error> {
+        self.check_stop()?;
+        self.connection
+            .validate(&self.source, game_environment::ConnectionMode::Automation)?;
+        Ok(())
     }
 
     // ========== 停止 ==========

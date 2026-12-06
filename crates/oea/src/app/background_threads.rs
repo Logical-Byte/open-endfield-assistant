@@ -6,14 +6,15 @@ use std::{
         atomic::{AtomicBool, Ordering},
         mpsc,
     },
-    thread::JoinHandle,
+    thread::{self, JoinHandle},
+    time::Duration,
 };
 
 use oea_logger::{LogEntry, LogGuard};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tracing::{error, info};
 
-use crate::platform;
+use crate::{controller::Controller, platform};
 
 use super::{automation_events, frontend_forwarders, hotkeys};
 
@@ -27,6 +28,7 @@ struct Inner {
     stop: Arc<AtomicBool>,
     keyboard_hook: platform::hotkey::KeyboardHookGuard,
     hotkey_thread: JoinHandle<()>,
+    connection_thread: JoinHandle<()>,
     log_thread: JoinHandle<()>,
     logger_guard: LogGuard,
 }
@@ -53,6 +55,7 @@ impl BackgroundThreads {
         );
         let log_thread =
             frontend_forwarders::spawn_log_forwarder(log_rx, Arc::clone(&stop), app_handle.clone());
+        let connection_thread = spawn_connection_refresh(Arc::clone(&stop), app_handle.clone());
 
         Ok(Self {
             inner: Mutex::new(Some(Inner {
@@ -60,6 +63,7 @@ impl BackgroundThreads {
                 stop,
                 keyboard_hook,
                 hotkey_thread,
+                connection_thread,
                 log_thread,
                 logger_guard,
             })),
@@ -80,16 +84,31 @@ impl BackgroundThreads {
         // 保持原退出顺序：先排空自动化事件，再停止热键和日志转发，最后刷新文件日志。
         inner.frontend_event_sink.shutdown();
         inner.stop.store(true, Ordering::Relaxed);
+        inner.connection_thread.thread().unpark();
 
         if let Err(error) = inner.keyboard_hook.shutdown() {
             error!(%error, "关闭键盘监听线程失败");
         }
         join_thread("热键动作分发", inner.hotkey_thread);
+        join_thread("游戏连接检测", inner.connection_thread);
         join_thread("日志前端转发", inner.log_thread);
 
         info!("应用常驻后台线程已全部停止");
         drop(inner.logger_guard);
     }
+}
+
+fn spawn_connection_refresh(stop: Arc<AtomicBool>, app_handle: AppHandle) -> JoinHandle<()> {
+    thread::Builder::new()
+        .name("oea-game-connection".into())
+        .spawn(move || {
+            let controller = app_handle.state::<Controller>();
+            while !stop.load(Ordering::Relaxed) {
+                controller.refresh_game_connection();
+                thread::park_timeout(Duration::from_secs(1));
+            }
+        })
+        .expect("启动游戏连接检测线程失败")
 }
 
 impl Drop for BackgroundThreads {
