@@ -3342,7 +3342,6 @@ dependencies = [
  "image",
  "oea",
  "oea-vision",
- "oea-window",
  "serde",
  "serde_json",
  "tempfile",
