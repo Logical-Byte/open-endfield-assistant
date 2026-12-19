@@ -52,6 +52,7 @@ pub fn run() {
             commands::start_automation,
             commands::stop_automation,
             commands::get_automation_status,
+            commands::get_game_connection,
             commands::get_archive_catalog,
             commands::quit,
             commands::open_log_dir,

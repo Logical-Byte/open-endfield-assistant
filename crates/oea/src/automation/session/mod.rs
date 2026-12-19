@@ -10,7 +10,7 @@ use oea_vision as vision;
 
 use crate::automation::{
     StopToken, capabilities,
-    game::{self, ConnectionMode, Surface},
+    game::{AutomationLease, Surface},
     is_stop_requested,
     template_loader::TemplateLoader,
 };
@@ -27,12 +27,13 @@ pub struct Session {
 
 impl Session {
     /// 连接游戏画面并创建会话。
-    pub fn connect(
+    pub(crate) fn connect(
+        lease: AutomationLease,
         ocr: &Arc<Mutex<vision::ocr::OcrEngine>>,
         templates: TemplateLoader,
         stop: StopToken,
     ) -> Result<Self, capabilities::Error> {
-        let surface = game::connect(ConnectionMode::Automation)?;
+        let surface = lease.connect()?;
 
         Ok(Self {
             surface,
@@ -42,7 +43,7 @@ impl Session {
         })
     }
 
-    pub(crate) fn activate(&mut self) -> anyhow::Result<()> {
+    pub(crate) fn activate(&mut self) -> Result<(), capabilities::Error> {
         self.surface.activate()
     }
 

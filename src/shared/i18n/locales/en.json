@@ -32,12 +32,13 @@
       "hdrEnabled": "HDR is enabled on the game display. Turn off HDR and try again.",
       "unsupportedResolution": "The game resolution {{width}}×{{height}} is unsupported. Use a 16:9 resolution.",
       "windowCannotResizeTo720p": "Could not switch the game to 1280×720 windowed mode. Check the logs and try again.",
+      "windowConnectionLost": "The game window connection was lost. Check the game window and try again.",
       "windowSizeChanged": "The game window changed from {{expectedWidth}}×{{expectedHeight}} to {{actualWidth}}×{{actualHeight}}. Start the task again.",
       "windowUnavailable": "The game window was not found. Open the game first."
     },
     "screenshot": {
-      "captureFailed": "The game image could not be captured. Check the logs for more information.",
-      "encodingFailed": "The screenshot could not be encoded. Check the logs for more information.",
+      "captureFailed": "Unable to capture the game. Restore the game window and check the active browser tab.",
+      "encodingFailed": "Unable to encode the screenshot. Try a different image format.",
       "failed": "The screenshot failed. Check the logs for more information."
     },
     "update": {
@@ -180,16 +181,29 @@
     "openDirectory": "Open log folder"
   },
   "monitor": {
-    "empty": "No game image yet. Open the game first.",
+    "autoConnect": "OEA finds and connects to the game automatically.",
+    "browser": "Use a Chromium-based browser such as Microsoft Edge or Google Chrome.",
+    "browserCloud": "Cloud Endfield",
+    "connected": "{{source}} ({{title}})",
+    "desktop": "Windows client",
+    "disconnected": "Disconnected",
+    "empty": "No game image yet",
     "format": "Screenshot format",
-    "formatLabel": "Format",
     "frameRate": "Capture frame rate",
-    "frameRateLabel": "Frame rate",
-    "imageAlt": "Game window monitor",
-    "running": "Monitoring at {{fps}} FPS.",
-    "start": "Start monitoring",
-    "stop": "Stop monitoring",
-    "updated": "Monitoring at {{fps}} FPS. Last updated at {{time}}."
+    "goToCloud": "Open Cloud Endfield",
+    "imageAlt": "Game image",
+    "keepTab": "Keep the Cloud Endfield tab selected.",
+    "launch": "Start the game from the Endfield launcher.",
+    "noGame": "No game connected",
+    "openGame": "Open the game first",
+    "pause": "Pause preview",
+    "preview": "Game preview",
+    "previewPaused": "Game preview (paused)",
+    "resume": "Resume preview",
+    "separateWindow": "Switching tabs can disconnect the game. Consider keeping Cloud Endfield in a separate browser window.",
+    "signIn": "Open the Cloud Endfield website, sign in, and start the game.",
+    "title": "Game connection",
+    "waitForWindow": "Wait for the game window to appear. OEA will connect automatically."
   },
   "nav": {
     "back": "Back",
@@ -197,7 +211,6 @@
     "menu": {
       "label": "Navigation menu"
     },
-    "monitor": "Monitor",
     "scan": "Archive scanning",
     "settings": "Settings",
     "sidebar": {
