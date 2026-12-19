@@ -61,12 +61,40 @@ fn unversioned_settings_use_historical_defaults_before_migration() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("settings.json");
     fs::write(&path, r#"{"mirrorchyanCdkEncrypted":"saved-cipher"}"#).unwrap();
-    let settings = SettingsStore::open(path, UiLocale::EnUs)
+    let settings = SettingsStore::open(path.clone(), UiLocale::EnUs)
         .unwrap()
         .snapshot();
     assert_eq!(settings.update_source, UpdateSource::Mirrorchyan);
     assert_eq!(settings.ui_locale, UiLocale::EnUs);
     assert_eq!(settings.minor_version, 3);
+    let saved: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    assert_eq!(saved["minorVersion"], 3);
+    assert_eq!(saved["updateSource"], "mirrorchyan");
+}
+
+#[test]
+fn migrates_sparse_0_2_settings_with_historical_defaults() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("settings.json");
+    fs::write(
+        &path,
+        r#"{"majorVersion":0,"minorVersion":2,"mirrorchyanCdkEncrypted":"saved-cipher"}"#,
+    )
+    .unwrap();
+
+    SettingsStore::open(path.clone(), UiLocale::EnUs).unwrap();
+
+    let saved: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    assert_eq!(saved["updateSource"], "oem");
+    assert_eq!(saved["mirrorchyanCdkEncrypted"], "saved-cipher");
+    assert_eq!(saved["autoDownloadUpdates"], true);
+    assert_eq!(saved["updateProxyMode"], "system");
+    assert_eq!(saved["updateProxyUrl"], "");
+    assert_eq!(saved["uiLocale"], "en-US");
+    assert_eq!(saved["minimizeToTray"], false);
+    assert_eq!(saved["soundVolume"], 0.5);
+    assert_eq!(saved["scanTipsDismissedVersion"], 0);
+    assert!(saved.get("autoInstallUpdates").is_none());
 }
 
 #[test]
