@@ -2,19 +2,27 @@
 
 mod error;
 mod resolution;
-pub mod window;
+mod window;
 
 pub use error::Error;
 
 use image::RgbaImage;
-use tracing::info;
 
 use crate::automation::{Key, Point720p, capabilities};
 
-use self::{
-    resolution::{Resolution, ResolutionTransform},
-    window::ConnectionMode,
-};
+use resolution::{Resolution, ResolutionTransform};
+pub use window::connect;
+#[cfg(windows)]
+pub(crate) use window::is_game_window_foreground;
+
+/// 游戏连接的用途，同时确定允许的窗口副作用与显示条件检查。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectionMode {
+    /// 准备 1280×720 游戏画面、保留尺寸移回工作区，并检查原生客户端 HDR。
+    Automation,
+    /// 只读取当前窗口和游戏画面，不激活、不恢复、不移动、不调整尺寸，也不检查 HDR。
+    Monitor,
+}
 
 #[derive(Debug, Clone, Copy)]
 pub enum ScreenshotSize {
@@ -58,8 +66,9 @@ pub fn normalize_game_image(image: RgbaImage) -> Result<RgbaImage, Error> {
 
 /// 一次游戏会话的画面与输入能力，坐标一律使用 1280×720 基准。
 ///
+/// 截图和输入始终使用连接时选定的来源。操作失败时由调用方决定是否重新连接。
 /// 实现负责把基准坐标映射到自己的输入空间。请求其他截图尺寸时，输入坐标仍以 720p 为基准。
-pub trait GameSurface: Send {
+pub trait Surface: Send {
     /// 截取一帧游戏画面并归一化到 1280×720。
     fn screenshot(&mut self) -> Result<RgbaImage, CaptureError> {
         self.screenshot_with_size(ScreenshotSize::Canonical)
@@ -79,10 +88,4 @@ pub trait GameSurface: Send {
 
     /// 让游戏进入可以接受输入的状态，失败时由调用方决定是否继续。
     fn activate(&mut self) -> anyhow::Result<()>;
-}
-
-pub(super) fn connect_surface() -> Result<Box<dyn GameSurface>, Error> {
-    let surface = window::connect(ConnectionMode::Automation)?;
-    info!("游戏分辨率: {}", surface.resolution());
-    Ok(Box::new(surface))
 }

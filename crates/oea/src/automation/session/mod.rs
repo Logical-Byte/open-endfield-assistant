@@ -9,13 +9,14 @@ use std::sync::{Arc, Mutex};
 use oea_vision as vision;
 
 use crate::automation::{
-    StopToken, capabilities, is_stop_requested,
-    surface::{self, GameSurface},
+    StopToken, capabilities,
+    game::{self, ConnectionMode, Surface},
+    is_stop_requested,
     template_loader::TemplateLoader,
 };
 
 pub struct Session {
-    surface: Box<dyn GameSurface>,
+    surface: Box<dyn Surface>,
     /// 共享 OCR 引擎（跨会话复用模型加载）
     ocr: Arc<Mutex<vision::ocr::OcrEngine>>,
     /// 模板加载器（懒加载 + 缓存）
@@ -31,7 +32,7 @@ impl Session {
         templates: TemplateLoader,
         stop: StopToken,
     ) -> Result<Self, capabilities::Error> {
-        let surface = surface::connect_surface()?;
+        let surface = game::connect(ConnectionMode::Automation)?;
 
         Ok(Self {
             surface,

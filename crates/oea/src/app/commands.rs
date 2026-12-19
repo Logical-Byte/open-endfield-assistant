@@ -12,7 +12,7 @@ use crate::{
     app_paths::AppPaths,
     automation::{
         self,
-        surface::{self, CaptureError, GameSurface, ScreenshotSize},
+        game::{self, CaptureError, ConnectionMode, ScreenshotSize},
     },
     controller::Controller,
     data::archive,
@@ -194,7 +194,7 @@ pub async fn screenshot(
     height: u32,
     format: ScreenshotFormat,
 ) -> Result<String, ScreenshotError> {
-    let mut surface = surface::window::connect(surface::window::ConnectionMode::Monitor)
+    let mut surface = game::connect(ConnectionMode::Monitor)
         .map_err(|reason| ScreenshotError::GameEnvironment { reason })?;
     let resized = surface
         .screenshot_with_size(ScreenshotSize::Exact { width, height })

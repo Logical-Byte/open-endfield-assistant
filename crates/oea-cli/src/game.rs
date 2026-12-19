@@ -5,21 +5,19 @@ use std::{path::PathBuf, thread, time::Duration};
 use image::RgbaImage;
 use oea_lib::automation::{
     Clock, Input, Key, Point720p, ScreenCapture, TemplateMatch, TemplateMatching, TemplateTarget,
-    capabilities,
-    surface::{GameSurface, window::WindowSurface},
-    template_loader::TemplateLoader,
+    capabilities, game::Surface, template_loader::TemplateLoader,
 };
 use oea_vision as vision;
 use tracing::debug;
 
 use super::commands;
 
-pub(super) fn connect() -> Result<WindowSurface, commands::Error> {
+pub(super) fn connect() -> Result<Box<dyn Surface>, commands::Error> {
     #[cfg(windows)]
     {
-        use oea_lib::automation::surface::window;
+        use oea_lib::automation::game::{self, ConnectionMode};
 
-        Ok(window::connect(window::ConnectionMode::Automation).map_err(anyhow::Error::new)?)
+        Ok(game::connect(ConnectionMode::Automation).map_err(anyhow::Error::new)?)
     }
     #[cfg(not(windows))]
     {
@@ -35,12 +33,12 @@ pub(super) fn connect() -> Result<WindowSurface, commands::Error> {
 
 /// 为导航器组合游戏画面、模板缓存和时钟。
 pub(super) struct NavigationContext {
-    surface: WindowSurface,
+    surface: Box<dyn Surface>,
     templates: TemplateLoader,
 }
 
 impl NavigationContext {
-    pub(super) fn new(surface: WindowSurface, templates_root: impl Into<PathBuf>) -> Self {
+    pub(super) fn new(surface: Box<dyn Surface>, templates_root: impl Into<PathBuf>) -> Self {
         Self {
             surface,
             templates: TemplateLoader::new(templates_root),

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::{args::Rect, commands::Output};
-use oea_lib::automation::{self, surface};
+use oea_lib::automation::{self, game};
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
 struct Settings {
@@ -94,7 +94,7 @@ pub(super) fn recognize(
             .with_context(|| format!("读取图片 {}", path.display()))?
             .to_rgba8();
         if archive_title {
-            image = surface::normalize_game_image(image)?;
+            image = game::normalize_game_image(image)?;
         }
         let size = [image.width(), image.height()];
         let region = if archive_title {

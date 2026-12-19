@@ -25,11 +25,6 @@ impl Resolution {
 
         Ok(Self { width, height })
     }
-
-    /// 像素尺寸的宽度与高度。
-    pub fn dimensions(&self) -> (u32, u32) {
-        (self.width, self.height)
-    }
 }
 
 impl std::fmt::Display for Resolution {
@@ -163,10 +158,6 @@ impl ResolutionTransform {
 
     fn canonical(&self) -> &Resolution {
         &CANONICAL_RESOLUTION
-    }
-
-    pub fn client_resolution(&self) -> &Resolution {
-        &self.physical
     }
 }
 
