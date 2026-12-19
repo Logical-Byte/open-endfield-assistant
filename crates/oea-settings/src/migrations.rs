@@ -22,6 +22,11 @@ const MIGRATIONS: &[Migration] = &[
         to: Version(0, 2),
         apply: migrate_0_1_to_0_2,
     },
+    Migration {
+        from: Version(0, 2),
+        to: Version(0, 3),
+        apply: migrate_0_2_to_0_3,
+    },
 ];
 
 pub(super) fn migrate(document: &mut Value, locale: UiLocale) -> Result<bool, SettingsError> {
@@ -94,6 +99,21 @@ fn migrate_0_1_to_0_2(
         object.insert("updateSource".into(), json!("oem"));
     }
     Ok(())
+}
+
+fn migrate_0_2_to_0_3(
+    object: &mut Map<String, Value>,
+    locale: UiLocale,
+) -> Result<(), SettingsError> {
+    materialize_0_2_defaults(object, locale);
+    object.remove("autoInstallUpdates");
+    Ok(())
+}
+
+fn materialize_0_2_defaults(object: &mut Map<String, Value>, locale: UiLocale) {
+    // `0.2` 只改变了默认更新源，即使已保存 CDK 也默认使用 OEM。
+    object.entry("updateSource").or_insert_with(|| json!("oem"));
+    materialize_0_1_defaults(object, locale);
 }
 
 /// 已发布的 `0.1` 默认值固定在这里，后续迁移不能引用当前 `OeaSettings::default()`。
