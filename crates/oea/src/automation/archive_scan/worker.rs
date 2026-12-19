@@ -83,9 +83,9 @@ fn execute_session(
     // 停止请求可能发生在连接过程中，不能让它被清除或跳过。
     session.check_stop()?;
 
-    // 扫描需要点击游戏窗口，先确保窗口在前台（失败不阻断）。
-    if let Err(error) = session.window.activate() {
-        warn!("无法将游戏窗口置于前台: {error:#}，继续尝试执行任务");
+    // 扫描需要向游戏发送输入，先让游戏进入可接受输入的状态（失败不阻断）。
+    if let Err(error) = session.activate() {
+        warn!("无法激活游戏画面: {error:#}，继续尝试执行任务");
     }
 
     // 启动检查通过、任务真正开始执行前播放 enable 提示音。

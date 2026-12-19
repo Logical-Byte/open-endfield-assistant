@@ -1,23 +1,14 @@
-//! 游戏窗口连接、显示条件检查与识别坐标转换。
+//! 窗口查找、画面准备和系统键鼠输入。
 
-mod error;
-mod resolution;
+use image::{RgbaImage, imageops};
+use oea_window::{ContentKind, InputPolicy, MouseButton, TitleMatch, Window, WindowQuery};
+use tracing::{debug, info, warn};
 
-pub use error::Error;
-pub use resolution::{Resolution, ResolutionTransform};
+use crate::automation::{Key, Point720p};
 
-use tracing::{debug, warn};
-
-use oea_window::{ContentKind, TitleMatch, Window, WindowQuery};
-
-/// 游戏连接的用途，同时确定允许的窗口副作用与显示条件检查。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ConnectionMode {
-    /// 准备 1280×720 游戏画面、保留尺寸移回工作区，并检查原生客户端 HDR。
-    Automation,
-    /// 只读取当前窗口和游戏画面，不激活、不恢复、不移动、不调整尺寸，也不检查 HDR。
-    Monitor,
-}
+use super::{
+    CaptureError, ConnectionMode, Error, Resolution, ResolutionTransform, ScreenshotSize, Surface,
+};
 
 /// 支持的终末地运行方式。两种窗口同时存在时按声明顺序优先。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,15 +57,9 @@ impl Target {
     }
 }
 
-pub struct Environment {
-    pub window: Window,
-    pub resolution: Resolution,
-    /// 720p 识别坐标与窗口客户区物理坐标之间的转换。
-    pub transform: ResolutionTransform,
-}
-
-/// 按连接用途准备窗口并检查显示条件。所有调用都检查客户区与内容区域尺寸有效性。
-pub fn connect(mode: ConnectionMode) -> Result<Environment, Error> {
+/// 每次连接都重新查找游戏窗口，优先选择 Windows 客户端，其次选择浏览器中的云终末地。
+/// `mode` 只决定连接时如何准备画面。
+pub fn connect(mode: ConnectionMode) -> Result<Box<dyn Surface>, Error> {
     let (target, window) = find_window().ok_or(Error::WindowUnavailable)?;
     debug!(?target, "已定位终末地窗口");
 
@@ -118,11 +103,15 @@ pub fn connect(mode: ConnectionMode) -> Result<Environment, Error> {
 
     let transform = ResolutionTransform::new(client, content)?;
 
-    Ok(Environment {
+    if mode == ConnectionMode::Automation {
+        info!("游戏分辨率: {resolution}");
+    }
+
+    Ok(Box::new(WindowSurface {
         window,
-        resolution,
+        input: InputPolicy::default().bind(window),
         transform,
-    })
+    }))
 }
 
 /// 任一终末地窗口位于前台。供任务热键判断适用范围。
@@ -148,5 +137,57 @@ fn find_matching_window(query: WindowQuery<'static>) -> Option<Window> {
             debug!(error = ?error, "定位游戏窗口失败");
             None
         }
+    }
+}
+
+/// Windows 客户端或普通浏览器窗口。输入使用系统键鼠。
+struct WindowSurface {
+    window: Window,
+    input: oea_window::Input,
+    transform: ResolutionTransform,
+}
+
+impl Surface for WindowSurface {
+    fn screenshot_with_size(&mut self, size: ScreenshotSize) -> Result<RgbaImage, CaptureError> {
+        let raw = self.window.screenshot().map_err(|error| {
+            debug!(error = ?error, "游戏截图失败");
+            CaptureError::CaptureFailed
+        })?;
+        match size {
+            ScreenshotSize::Canonical => self.transform.to_canonical_image(raw),
+            ScreenshotSize::Native => self.transform.to_content_image(raw),
+            ScreenshotSize::Exact { width, height } => {
+                self.transform.to_canonical_image(raw).map(|image| {
+                    imageops::resize(
+                        &image,
+                        width.max(1),
+                        height.max(1),
+                        imageops::FilterType::Triangle,
+                    )
+                })
+            }
+        }
+        .map_err(CaptureError::GameEnvironment)
+    }
+
+    fn click(&mut self, point: Point720p) -> anyhow::Result<()> {
+        let point = self.transform.to_client_point(point);
+        self.input.click(MouseButton::Left, point)
+    }
+
+    fn press_key(&mut self, key: Key) -> anyhow::Result<()> {
+        let virtual_key = match key {
+            Key::Escape => 0x1B,
+        };
+        self.input.press_key(virtual_key)
+    }
+
+    fn move_mouse(&mut self, point: Point720p) -> anyhow::Result<()> {
+        let point = self.transform.to_client_point(point);
+        self.input.move_mouse(point)
+    }
+
+    fn activate(&mut self) -> anyhow::Result<()> {
+        self.window.activate()
     }
 }

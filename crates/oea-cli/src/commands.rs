@@ -4,7 +4,7 @@ use super::{
 };
 use anyhow::Context;
 use clap::ValueEnum;
-use oea_lib::automation::ScreenCapture;
+use oea_lib::automation::capabilities;
 use oea_lib::{app_paths::AppPaths, navigation};
 use oea_vision as vision;
 use serde_json::{Value, json};
@@ -67,11 +67,10 @@ pub(super) fn execute(command: &Command) -> std::result::Result<Output, Error> {
             match_image(command.name(), &image, input, template, *region).map_err(Error::from)
         }
         Command::Connect => {
-            let connection = game::connect()?;
-            let (width, height) = connection.client_size();
+            game::connect()?;
             Ok(Output {
-                json: json!({"ok":true, "command":"connect", "client_size":{"width":width,"height":height}}),
-                human: format!("Connected: client size {width}x{height}"),
+                json: json!({"ok":true, "command":"connect"}),
+                human: "Connected".into(),
             })
         }
         Command::Navigate { state } => {
@@ -93,10 +92,11 @@ pub(super) fn execute(command: &Command) -> std::result::Result<Output, Error> {
             })
         }
         Command::Screenshot { output, crop } => {
-            let connection = game::connect()?;
-            let (width, height) = connection.client_size();
-            let mut capture = game::Capture::new(connection);
-            let mut image = capture.screenshot().map_err(anyhow::Error::new)?;
+            let mut surface = game::connect()?;
+            let mut image = surface
+                .screenshot()
+                .map_err(capabilities::Error::from)
+                .map_err(anyhow::Error::new)?;
             let normalized_size = json!({"width":image.width(),"height":image.height()});
             if let Some(crop) = crop {
                 crop.validate(image.width(), image.height())
@@ -112,20 +112,22 @@ pub(super) fn execute(command: &Command) -> std::result::Result<Output, Error> {
             )?;
             Ok(Output {
                 human: format!(
-                    "Saved: {}\ncapture: {width}x{height}\nnormalized: {normalized_size}\ncrop: {}\nsaved: {}x{}",
+                    "Saved: {}\nnormalized: {normalized_size}\ncrop: {}\nsaved: {}x{}",
                     path.display(),
                     serde_json::to_string(crop).expect("rectangle serializes"),
                     image.width(),
                     image.height()
                 ),
                 json: json!({"ok":true,"command":"screenshot","path":path.to_string_lossy(),
-                    "capture_size":{"width":width,"height":height},"normalized_size":normalized_size,
+                    "normalized_size":normalized_size,
                     "crop":crop,"saved_size":{"width":image.width(),"height":image.height()}}),
             })
         }
         Command::Match { template, region } => {
-            let mut capture = game::Capture::new(game::connect()?);
-            let image = capture.screenshot().map_err(anyhow::Error::new)?;
+            let image = game::connect()?
+                .screenshot()
+                .map_err(capabilities::Error::from)
+                .map_err(anyhow::Error::new)?;
             let input = json!({"kind":"game", "width":image.width(),"height":image.height()});
             match_image(command.name(), &image, input, template, *region).map_err(Error::from)
         }

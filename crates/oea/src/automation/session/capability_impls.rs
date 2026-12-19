@@ -4,7 +4,6 @@ use std::{thread, time::Duration};
 
 use image::RgbaImage;
 use oea_vision as vision;
-use oea_window::MouseButton;
 use tracing::debug;
 
 use crate::{
@@ -23,49 +22,36 @@ const SAFE_MOUSE_POSITION: Point720p = Point720p { x: 640, y: 360 };
 impl ScreenCapture for Session {
     fn screenshot(&mut self) -> Result<RgbaImage, capabilities::Error> {
         self.check_stop()?;
-        let raw = self.window.screenshot().map_err(|error| {
-            debug!(error = ?error, "游戏截图失败");
-            capabilities::Error::CaptureFailed
-        })?;
-        self.resolution_transform
-            .to_canonical_image(raw)
-            .map_err(capabilities::Error::from)
+        self.surface.screenshot().map_err(capabilities::Error::from)
     }
 }
 
 impl Input for Session {
     fn click(&mut self, point: Point720p) -> Result<(), capabilities::Error> {
         self.check_stop()?;
-        let point = self.resolution_transform.to_client_point(point);
-        self.input
-            .click(MouseButton::Left, point)
-            .map_err(|error| {
-                debug!(?point, error = ?error, "点击游戏窗口失败");
-                capabilities::Error::ExecutionFailed
-            })?;
+        self.surface.click(point).map_err(|error| {
+            debug!(?point, error = ?error, "点击游戏画面失败");
+            capabilities::Error::ExecutionFailed
+        })?;
         thread::sleep(Duration::from_millis(50));
         self.move_mouse_to_safe_position()
     }
 
     fn press_key(&mut self, key: Key) -> Result<(), capabilities::Error> {
         self.check_stop()?;
-        let vk_code = match key {
-            Key::Escape => 0x1B,
-        };
-        self.input.press_key(vk_code).map_err(|error| {
+        self.surface.press_key(key).map_err(|error| {
             debug!(?key, error = ?error, "发送游戏按键失败");
             capabilities::Error::ExecutionFailed
         })
     }
 
     fn move_mouse_to_safe_position(&mut self) -> Result<(), capabilities::Error> {
-        let point = self
-            .resolution_transform
-            .to_client_point(SAFE_MOUSE_POSITION);
-        self.input.move_mouse(point).map_err(|error| {
-            debug!(error = ?error, "移动游戏鼠标失败");
-            capabilities::Error::ExecutionFailed
-        })
+        self.surface
+            .move_mouse(SAFE_MOUSE_POSITION)
+            .map_err(|error| {
+                debug!(error = ?error, "移动游戏鼠标失败");
+                capabilities::Error::ExecutionFailed
+            })
     }
 }
 

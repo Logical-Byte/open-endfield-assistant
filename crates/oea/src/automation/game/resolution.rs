@@ -25,11 +25,6 @@ impl Resolution {
 
         Ok(Self { width, height })
     }
-
-    /// 像素尺寸的宽度与高度。
-    pub fn dimensions(&self) -> (u32, u32) {
-        (self.width, self.height)
-    }
 }
 
 impl std::fmt::Display for Resolution {
@@ -106,34 +101,7 @@ impl ResolutionTransform {
 
     /// 校验物理截图尺寸，裁剪出内容区域，并将其归一化到 720p 识别空间。
     pub fn to_canonical_image(&self, image: RgbaImage) -> Result<RgbaImage, GameEnvironmentError> {
-        let physical = self.physical;
-        if image.width() != physical.width || image.height() != physical.height {
-            return Err(GameEnvironmentError::WindowSizeChanged {
-                expected_width: physical.width,
-                expected_height: physical.height,
-                actual_width: image.width(),
-                actual_height: image.height(),
-            });
-        }
-
-        let content = self.content;
-        let cropped = if content.x == 0
-            && content.y == 0
-            && content.width == physical.width
-            && content.height == physical.height
-        {
-            image
-        } else {
-            imageops::crop_imm(
-                &image,
-                content.x as u32,
-                content.y as u32,
-                content.width,
-                content.height,
-            )
-            .to_image()
-        };
-
+        let cropped = self.to_content_image(image)?;
         let canonical = self.canonical();
         if cropped.width() == canonical.width && cropped.height() == canonical.height {
             return Ok(cropped);
@@ -147,6 +115,39 @@ impl ResolutionTransform {
         ))
     }
 
+    pub(super) fn to_content_image(
+        &self,
+        image: RgbaImage,
+    ) -> Result<RgbaImage, GameEnvironmentError> {
+        let physical = self.physical;
+        if image.width() != physical.width || image.height() != physical.height {
+            return Err(GameEnvironmentError::WindowSizeChanged {
+                expected_width: physical.width,
+                expected_height: physical.height,
+                actual_width: image.width(),
+                actual_height: image.height(),
+            });
+        }
+
+        let content = self.content;
+        if content.x == 0
+            && content.y == 0
+            && content.width == physical.width
+            && content.height == physical.height
+        {
+            return Ok(image);
+        }
+
+        Ok(imageops::crop_imm(
+            &image,
+            content.x as u32,
+            content.y as u32,
+            content.width,
+            content.height,
+        )
+        .to_image())
+    }
+
     fn content_size(&self) -> Resolution {
         // 内容区域尺寸已在 `new` 中确认非零。
         Resolution {
@@ -157,10 +158,6 @@ impl ResolutionTransform {
 
     fn canonical(&self) -> &Resolution {
         &CANONICAL_RESOLUTION
-    }
-
-    pub fn client_resolution(&self) -> &Resolution {
-        &self.physical
     }
 }
 
@@ -310,6 +307,28 @@ mod tests {
             *translated.get_pixel(401, 182),
             image::Rgba([12, 34, 56, 78])
         );
+    }
+
+    #[test]
+    fn native_image_crops_browser_chrome_without_resizing() {
+        let transform = ResolutionTransform::new(
+            Resolution::new(640, 384).unwrap(),
+            ContentRect {
+                x: 0,
+                y: 24,
+                width: 640,
+                height: 360,
+            },
+        )
+        .unwrap();
+        let mut image = RgbaImage::new(640, 384);
+        let game_pixel = image::Rgba([12, 34, 56, 78]);
+        image.put_pixel(0, 24, game_pixel);
+
+        let native = transform.to_content_image(image).unwrap();
+
+        assert_eq!(native.dimensions(), (640, 360));
+        assert_eq!(*native.get_pixel(0, 0), game_pixel);
     }
 
     #[test]
