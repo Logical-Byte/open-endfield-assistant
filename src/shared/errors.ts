@@ -32,6 +32,7 @@ function gameEnvironment(value: unknown): value is GameEnvironmentError {
   if (!record(value)) return false;
   switch (value.kind) {
     case 'windowUnavailable':
+    case 'windowConnectionLost':
     case 'windowCannotResizeTo720p':
     case 'hdrEnabled':
       return true;
@@ -156,6 +157,8 @@ export function formatGameEnvironmentError(reason: GameEnvironmentError): string
   switch (reason.kind) {
     case 'windowUnavailable':
       return t('errors.game.windowUnavailable');
+    case 'windowConnectionLost':
+      return t('errors.game.windowConnectionLost');
     case 'windowCannotResizeTo720p':
       return t('errors.game.windowCannotResizeTo720p');
     case 'hdrEnabled':

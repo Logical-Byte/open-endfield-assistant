@@ -12,7 +12,7 @@ use crate::{
     app_paths::AppPaths,
     automation::{
         self,
-        game::{self, CaptureError, ConnectionMode, ScreenshotSize},
+        game::{self, CaptureError, ScreenshotSize},
     },
     controller::Controller,
     data::archive,
@@ -61,7 +61,7 @@ impl ScreenshotFormat {
 pub fn start_automation(
     state: tauri::State<Controller>,
     request: automation::StartRequest,
-) -> Result<automation::Status, settings::SettingsError> {
+) -> Result<automation::Status, automation::Error> {
     state.start_automation(request)?;
     Ok(state.automation_status())
 }
@@ -71,6 +71,11 @@ pub fn start_automation(
 pub fn stop_automation(state: tauri::State<Controller>) -> automation::Status {
     state.stop_automation();
     state.automation_status()
+}
+
+#[tauri::command]
+pub fn get_game_connection(state: tauri::State<Controller>) -> game::ConnectionStatus {
+    state.game.status()
 }
 
 /// 查询当前自动化状态。
@@ -190,11 +195,14 @@ pub fn cdk_decrypt(encrypted: String) -> Result<String, String> {
 /// 本命令每次调用只执行一次截图；帧率控制、定时轮询等逻辑全部由前端负责。
 #[tauri::command]
 pub async fn screenshot(
+    state: tauri::State<'_, Controller>,
     width: u32,
     height: u32,
     format: ScreenshotFormat,
 ) -> Result<String, ScreenshotError> {
-    let mut surface = game::connect(ConnectionMode::Monitor)
+    let mut surface = state
+        .game
+        .monitor()
         .map_err(|reason| ScreenshotError::GameEnvironment { reason })?;
     let resized = surface
         .screenshot_with_size(ScreenshotSize::Exact { width, height })
