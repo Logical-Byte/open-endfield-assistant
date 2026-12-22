@@ -114,6 +114,7 @@ impl<S: Clone + PartialEq> State<S> {
         if lease.is_none()
             && self.selected.is_none()
             && let [only] = self.entries.as_slice()
+            && !only.missed_once
         {
             self.selected = Some(only.id);
             changed = true;
@@ -152,6 +153,19 @@ mod tests {
         state.select(id);
         assert_eq!(state.acquire().unwrap().source, "desktop");
     }
+    #[test]
+    fn automatic_selection_waits_for_the_remaining_window_to_reappear() {
+        let mut state = State::default();
+        state.refresh(vec!["A"], PartialEq::eq);
+        state.refresh(vec!["B"], PartialEq::eq);
+        // A 连续两轮未出现，B 也在本轮消失，但仍暂时保留在列表里。
+        state.refresh(vec![], PartialEq::eq);
+        assert!(state.selected.is_none());
+
+        state.refresh(vec!["B"], PartialEq::eq);
+        assert_eq!(state.acquire().unwrap().source, "B");
+    }
+
     #[test]
     fn lost_source_stays_invalid_and_reserved_until_drop() {
         let mut state = State::default();

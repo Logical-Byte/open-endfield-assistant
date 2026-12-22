@@ -63,22 +63,24 @@ it('临时预览切换时忽略迟到的旧帧，并在上一帧结束后立即�
   vi.useFakeTimers();
   const source = ref(1);
   const scope = effectScope();
-  let finish!: (value: string) => void;
-  vi.mocked(screenshot)
-    .mockReset()
-    .mockImplementationOnce(
-      () =>
-        new Promise<string>((resolve) => {
-          finish = resolve;
-        }),
-    )
-    .mockResolvedValue('new');
+  let finishOld!: (value: string) => void;
+  let finishNew!: (value: string) => void;
+  const oldFrame = new Promise<string>((resolve) => {
+    finishOld = resolve;
+  });
+  const newFrame = new Promise<string>((resolve) => {
+    finishNew = resolve;
+  });
+  vi.mocked(screenshot).mockReset().mockReturnValueOnce(oldFrame).mockReturnValueOnce(newFrame);
   const preview = scope.run(() => usePreview(source))!;
   try {
     source.value = 2;
-    finish('old');
+    finishOld('old');
     await vi.advanceTimersByTimeAsync(0);
     expect(screenshot).toHaveBeenLastCalledWith(2, 1280, 720, 'jpeg');
+    expect(preview.imageUrl.value).toBeNull();
+    finishNew('new');
+    await vi.advanceTimersByTimeAsync(0);
     expect(preview.imageUrl.value).toContain('new');
   } finally {
     scope.stop();
