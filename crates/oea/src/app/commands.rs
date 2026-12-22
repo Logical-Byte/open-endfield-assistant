@@ -189,6 +189,14 @@ pub fn cdk_decrypt(encrypted: String) -> Result<String, String> {
     String::from_utf8(plain).map_err(|e| format!("CDK 明文不是合法 UTF-8: {e}"))
 }
 
+#[tauri::command]
+pub fn select_game_source(state: tauri::State<Controller>, id: u32) -> game::ConnectionStatus {
+    if state.automation_status().is_active() {
+        return state.game.status();
+    }
+    state.game.select(id)
+}
+
 /// 截取游戏窗口画面：按指定尺寸缩放并编码为指定格式（`png` / `jpeg` / `webp`），
 /// 返回 `base64` 编码的图片数据（不含 `data URL` 前缀，由前端拼接）。
 ///
@@ -196,13 +204,14 @@ pub fn cdk_decrypt(encrypted: String) -> Result<String, String> {
 #[tauri::command]
 pub async fn screenshot(
     state: tauri::State<'_, Controller>,
+    id: u32,
     width: u32,
     height: u32,
     format: ScreenshotFormat,
 ) -> Result<String, ScreenshotError> {
     let mut surface = state
         .game
-        .monitor()
+        .monitor(id)
         .map_err(|reason| ScreenshotError::GameEnvironment { reason })?;
     let resized = surface
         .screenshot_with_size(ScreenshotSize::Exact { width, height })

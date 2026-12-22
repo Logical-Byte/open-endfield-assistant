@@ -62,27 +62,28 @@ impl SourceKind {
 /// 每次连接都重新查找游戏窗口，优先选择 Windows 客户端，其次选择浏览器中的云终末地。
 /// `mode` 只决定连接时如何准备画面。
 pub fn connect(mode: ConnectionMode) -> Result<Box<dyn Surface>, Error> {
-    discover()
+    discover_all()
+        .ok()
+        .and_then(|sources| sources.into_iter().next())
         .ok_or(Error::WindowUnavailable)?
         .connect(mode, None)
 }
 
-pub(super) fn discover() -> Option<Source> {
-    SourceKind::ALL.into_iter().find_map(|kind| {
-        let query = kind.window_query();
-        let window = oea_window::search(query)
-            .inspect_err(|error| debug!(?kind, ?error, "定位游戏窗口失败"))
-            .ok()??;
-        let title = window.matching_title(query)?;
-        Some(Source {
-            window,
-            kind,
-            title,
-        })
-    })
+pub(super) fn discover_all() -> anyhow::Result<Vec<Source>> {
+    let mut sources = Vec::new();
+    for kind in SourceKind::ALL {
+        for (window, title) in oea_window::search_all(kind.window_query())? {
+            sources.push(Source {
+                window,
+                kind,
+                title,
+            });
+        }
+    }
+    Ok(sources)
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Source {
     window: Window,
     pub(super) kind: SourceKind,
@@ -90,9 +91,8 @@ pub(crate) struct Source {
 }
 
 impl Source {
-    pub(super) fn observe(&self) -> Option<Self> {
-        let title = self.window.matching_title(self.kind.window_query())?;
-        Some(Self { title, ..*self })
+    pub(super) fn same_window(&self, other: &Self) -> bool {
+        self.kind == other.kind && self.window == other.window
     }
 
     pub(super) fn is_foreground(&self) -> bool {
