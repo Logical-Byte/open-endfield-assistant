@@ -8,9 +8,9 @@ const { group, busy } = defineProps<{ group: SourceGroup; busy: boolean }>();
 const emit = defineEmits<{ hover: [id: number | null] }>();
 const { t } = useAppI18n();
 const toast = useTranslatedToast();
-const detected = computed(() => group.sources.length > 0);
+const detected = computed((): boolean => group.sources.length > 0);
 const expanded = ref(!detected.value);
-watch(detected, (found) => {
+watch(detected, (found: boolean) => {
   expanded.value = !found;
 });
 async function choose(id: number): Promise<void> {
@@ -25,10 +25,7 @@ async function choose(id: number): Promise<void> {
 <template>
   <section class="min-w-0 text-sm">
     <div class="mb-2 flex items-center gap-2 px-3 text-muted">
-      <UIcon
-        class="size-4 shrink-0"
-        :name="group.kind === 'desktop' ? 'i-lucide-monitor' : 'i-lucide-cloud'"
-      />
+      <UIcon class="size-4 shrink-0" :name="group.icon" />
       <h2 class="font-medium">{{ group.name }}</h2>
       <UButton
         :aria-controls="'help-' + group.kind"
@@ -67,6 +64,7 @@ async function choose(id: number): Promise<void> {
             :color="source.selected ? 'primary' : 'neutral'"
             :disabled="busy && !source.selected"
             size="sm"
+            :title="source.title"
             :variant="source.selected ? 'subtle' : 'outline'"
             @click="choose(source.id)"
           >
@@ -87,7 +85,7 @@ async function choose(id: number): Promise<void> {
       class="space-y-2 pr-3 pl-9 text-muted"
       :class="detected && 'mt-2'"
     >
-      <p>{{ t(group.kind === 'desktop' ? 'monitor.launch' : 'monitor.browser') }}</p>
+      <p>{{ group.help }}</p>
       <UButton
         v-if="group.kind === 'browserCloud'"
         class="p-0 text-toned hover:text-highlighted"

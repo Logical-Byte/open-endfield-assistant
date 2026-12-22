@@ -2,12 +2,17 @@
 import WorkspaceCard from '@/components/layout/WorkspaceCard.vue';
 import GameSourceGroup from '@/components/monitor/GameSourceGroup.vue';
 import { automationStatus } from '@/features/automation/state';
-import { gameSources, selectedSource, sourceGroups } from '@/features/monitor/connection';
+import {
+  type SourceItem,
+  gameSources,
+  selectedSource,
+  sourceGroups,
+} from '@/features/monitor/connection';
 import { usePreview } from '@/features/monitor/preview';
 import { formatBackendError } from '@/shared/errors';
 import { useAppI18n } from '@/shared/i18n';
 import type { ScreenshotFormat } from '@/shared/types/monitor';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onWatcherCleanup } from 'vue';
 
 const { t } = useAppI18n();
 
@@ -20,30 +25,34 @@ const fpsOptions = [0.5, 1, 2, 5, 10, 30].map(
   (value: number): { label: string; value: number } => ({ label: `${value} FPS`, value }),
 );
 
-const busy = computed(() => automationStatus.value.state !== 'idle');
+const busy = computed((): boolean => automationStatus.value.state !== 'idle');
 const hovered = ref<number | null>(null);
 const temporaryId = ref<number | null>(null);
-const candidate = computed(() =>
-  busy.value ? null : (gameSources.value.find((s) => s.id === hovered.value)?.id ?? null),
+const candidate = computed((): number | null =>
+  busy.value
+    ? null
+    : (gameSources.value.find((s: SourceItem): boolean => s.id === hovered.value)?.id ?? null),
 );
-watch(candidate, (id, _, onCleanup) => {
+watch(candidate, (id: number | null) => {
   temporaryId.value = null;
   if (id === null) return;
   const timer = setTimeout(() => {
     temporaryId.value = id;
   }, 200);
-  onCleanup(() => clearTimeout(timer));
+  onWatcherCleanup(() => clearTimeout(timer));
 });
 watch(busy, () => {
   hovered.value = null;
 });
 const previewSource = computed(
-  () => gameSources.value.find((s) => s.id === temporaryId.value) ?? selectedSource.value,
+  (): SourceItem | undefined =>
+    gameSources.value.find((s: SourceItem): boolean => s.id === temporaryId.value) ??
+    selectedSource.value,
 );
-const previewId = computed(() => previewSource.value?.id ?? null);
+const previewId = computed((): number | null => previewSource.value?.id ?? null);
 const { fps, format, running, imageUrl, error } = usePreview(previewId);
-const previewAction = computed(() => t(running.value ? 'monitor.pause' : 'monitor.resume'));
-const emptyMessage = computed(() => {
+const previewAction = computed((): string => t(running.value ? 'monitor.pause' : 'monitor.resume'));
+const emptyMessage = computed((): string => {
   if (error.value) return formatBackendError(error.value);
   if (previewSource.value) return t(running.value ? 'monitor.empty' : 'monitor.previewPaused');
   return t(gameSources.value.length ? 'monitor.choose' : 'monitor.noGame');
@@ -96,6 +105,9 @@ const emptyMessage = computed(() => {
                       : 'i-lucide-monitor-off'
                 "
               />
+              <strong v-if="error && previewSource?.selected" class="font-medium text-toned">{{
+                previewSource.label
+              }}</strong>
               {{ emptyMessage }}
               <UButton
                 v-if="error"

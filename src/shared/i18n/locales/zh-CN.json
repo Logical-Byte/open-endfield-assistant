@@ -206,7 +206,7 @@
     "select": "选择游戏来源",
     "selectFailed": "无法选择游戏来源",
     "sources": "游戏来源",
-    "temporary": "临时预览 · {{name}}",
+    "temporary": "正在预览{{name}}",
     "window": "游戏窗口",
     "windowNumber": "窗口 {{number}}"
   },

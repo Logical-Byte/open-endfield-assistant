@@ -17,6 +17,8 @@ export function usePreview(sourceId: Readonly<Ref<number | null>>): {
   const error = ref<ErrorFacts | null>(null);
   const enabled = computed((): boolean => sourceId.value !== null && running.value);
   let capturing = false;
+  // 切换后即使回到同一个窗口，也不能让先前的请求覆盖当前预览。
+  let generation = 0;
   onScopeDispose(() => {
     running.value = false;
   });
@@ -24,22 +26,23 @@ export function usePreview(sourceId: Readonly<Ref<number | null>>): {
   async function capture(): Promise<void> {
     if (capturing || !enabled.value) return;
 
+    const request = generation;
     const encoding = format.value;
     const source = sourceId.value;
     if (source === null) return;
     capturing = true;
     try {
       const data = await screenshot(source, 1280, 720, encoding);
-      if (!enabled.value || source !== sourceId.value) return;
+      if (!enabled.value || request !== generation) return;
       imageUrl.value = `data:image/${encoding};base64,${data}`;
       error.value = null;
     } catch (reason: unknown) {
-      if (!enabled.value || source !== sourceId.value) return;
+      if (!enabled.value || request !== generation) return;
       imageUrl.value = null;
       error.value = normalizeBackendError(reason, { operation: 'screenshot' });
     } finally {
       capturing = false;
-      if (source !== sourceId.value) void capture();
+      if (request !== generation) void capture();
     }
   }
 
@@ -49,6 +52,7 @@ export function usePreview(sourceId: Readonly<Ref<number | null>>): {
   watch(
     sourceId,
     () => {
+      generation++;
       imageUrl.value = null;
       error.value = null;
       void capture();

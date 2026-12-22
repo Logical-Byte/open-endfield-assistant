@@ -84,3 +84,23 @@ it('临时预览切换时忽略迟到的旧帧，并在上一帧结束后立即�
     scope.stop();
   }
 });
+
+it('离开再回到同一来源时不再显示之前请求的错误', async () => {
+  vi.useFakeTimers();
+  const source = ref(1);
+  const scope = effectScope();
+  vi.mocked(screenshot)
+    .mockReset()
+    .mockRejectedValueOnce({ kind: 'captureFailed' })
+    .mockResolvedValue('fresh');
+  const preview = scope.run(() => usePreview(source))!;
+  try {
+    source.value = 2;
+    source.value = 1;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(preview.error.value).toBeNull();
+    expect(preview.imageUrl.value).toContain('fresh');
+  } finally {
+    scope.stop();
+  }
+});

@@ -206,7 +206,7 @@
     "select": "Select game source",
     "selectFailed": "Could not select game source",
     "sources": "Game sources",
-    "temporary": "Preview only · {{name}}",
+    "temporary": "Previewing {{name}}",
     "window": "Game window",
     "windowNumber": "Window {{number}}"
   },
