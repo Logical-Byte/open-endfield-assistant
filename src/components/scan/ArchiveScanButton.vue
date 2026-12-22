@@ -7,7 +7,7 @@ import {
   type CommandResult,
   type AutomationTask,
 } from '@/features/automation/useAutomationTask';
-import { gameConnection } from '@/features/monitor/connection';
+import { selectedSource } from '@/features/monitor/connection';
 import { archiveScanWorkerType } from '@/features/archiveScan/workerType';
 import { computed, type ComputedRef } from 'vue';
 
@@ -18,9 +18,7 @@ const { phase, isActive, canStart, canStop, tryStart, tryStop }: AutomationTask<
 
 const needsGame = computed(
   (): boolean =>
-    canStart.value &&
-    archiveScanWorkerType.value === 'production' &&
-    gameConnection.value.state === 'disconnected',
+    canStart.value && archiveScanWorkerType.value === 'production' && !selectedSource.value,
 );
 const toast = useTranslatedToast();
 async function toggleScan(): Promise<CommandResult | undefined> {
@@ -48,19 +46,24 @@ const scanButtonLabel: ComputedRef<string> = computed((): string => {
 </script>
 
 <template>
-  <UTooltip :disabled="!needsGame" :text="t('monitor.openGame')">
-    <span class="inline-flex">
-      <UButton
-        :color="isActive ? 'error' : archiveScanWorkerType === 'simulation' ? 'warning' : 'success'"
-        :disabled="needsGame || (!canStart && !canStop)"
-        :icon="isActive ? 'i-lucide-square' : 'i-lucide-play'"
-        :label="scanButtonLabel"
-        @click="toggleScan"
-      >
-        <template #trailing>
-          <UKbd class="bg-transparent font-bold text-inherit ring-current/30" size="sm" value="'" />
-        </template>
-      </UButton>
-    </span>
-  </UTooltip>
+  <UButton
+    v-if="needsGame"
+    icon="i-lucide-monitor"
+    :label="t('monitor.select')"
+    size="sm"
+    to="/monitor"
+    variant="outline"
+  />
+  <UButton
+    v-else
+    :color="isActive ? 'error' : archiveScanWorkerType === 'simulation' ? 'warning' : 'success'"
+    :disabled="!canStart && !canStop"
+    :icon="isActive ? 'i-lucide-square' : 'i-lucide-play'"
+    :label="scanButtonLabel"
+    @click="toggleScan"
+  >
+    <template #trailing>
+      <UKbd class="bg-transparent font-bold text-inherit ring-current/30" size="sm" value="'" />
+    </template>
+  </UButton>
 </template>

@@ -1,9 +1,9 @@
 import { normalizeBackendError, type ErrorFacts } from '@/shared/errors';
-import type { ConnectionStatus, ScreenshotFormat } from '@/shared/types/monitor';
-import { computed, ref, watch, type Ref } from 'vue';
+import type { ScreenshotFormat } from '@/shared/types/monitor';
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue';
 import { screenshot } from './ipc';
 
-export function usePreview(connection: Readonly<Ref<ConnectionStatus>>): {
+export function usePreview(sourceId: Readonly<Ref<number | null>>): {
   fps: Ref<number>;
   format: Ref<ScreenshotFormat>;
   running: Ref<boolean>;
@@ -15,25 +15,31 @@ export function usePreview(connection: Readonly<Ref<ConnectionStatus>>): {
   const running = ref(true);
   const imageUrl = ref<string | null>(null);
   const error = ref<ErrorFacts | null>(null);
-  const enabled = computed((): boolean => connection.value.state === 'connected' && running.value);
+  const enabled = computed((): boolean => sourceId.value !== null && running.value);
   let capturing = false;
+  onScopeDispose(() => {
+    running.value = false;
+  });
 
   async function capture(): Promise<void> {
     if (capturing || !enabled.value) return;
-    capturing = true;
+
     const encoding = format.value;
-    const source = connection.value;
+    const source = sourceId.value;
+    if (source === null) return;
+    capturing = true;
     try {
-      const data = await screenshot(1280, 720, encoding);
-      if (!enabled.value || source !== connection.value) return;
+      const data = await screenshot(source, 1280, 720, encoding);
+      if (!enabled.value || source !== sourceId.value) return;
       imageUrl.value = `data:image/${encoding};base64,${data}`;
       error.value = null;
     } catch (reason: unknown) {
-      if (!enabled.value || source !== connection.value) return;
+      if (!enabled.value || source !== sourceId.value) return;
       imageUrl.value = null;
       error.value = normalizeBackendError(reason, { operation: 'screenshot' });
     } finally {
       capturing = false;
+      if (source !== sourceId.value) void capture();
     }
   }
 
@@ -41,10 +47,11 @@ export function usePreview(connection: Readonly<Ref<ConnectionStatus>>): {
     Math.max(error.value ? 1000 : 0, Math.round(1000 / fps.value)),
   );
   watch(
-    connection,
+    sourceId,
     () => {
       imageUrl.value = null;
       error.value = null;
+      void capture();
     },
     { flush: 'sync' },
   );

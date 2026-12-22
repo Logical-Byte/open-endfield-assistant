@@ -1,22 +1,39 @@
+import { t } from '@/shared/i18n';
 import type { ConnectionStatus, SourceKind } from '@/shared/types/monitor';
-import { shallowReadonly, shallowRef } from 'vue';
-import { getGameConnection, onGameConnectionChanged } from './ipc';
+import { computed, shallowRef } from 'vue';
+import { getGameConnection, onGameConnectionChanged, selectGameSource } from './ipc';
 
-export const sourceLabels = {
-  desktop: 'monitor.desktop',
-  browserCloud: 'monitor.browserCloud',
-} as const satisfies Record<SourceKind, string>;
+const connection = shallowRef<ConnectionStatus>({ sources: [], selected: null, revision: 0 });
+const kinds: SourceKind[] = ['desktop', 'browserCloud'];
+export const sourceGroups = computed(() =>
+  kinds.map((kind) => {
+    const name = t(kind === 'desktop' ? 'monitor.desktop' : 'monitor.browserCloud');
+    const windows = connection.value.sources.filter((source) => source.kind === kind);
+    return {
+      kind,
+      name,
+      sources: windows.map((source, i) => ({
+        ...source,
+        selected: source.id === connection.value.selected,
+        label: windows.length > 1 ? t('monitor.numbered', { name, number: i + 1 }) : name,
+        windowLabel:
+          windows.length > 1 ? t('monitor.windowNumber', { number: i + 1 }) : t('monitor.window'),
+      })),
+    };
+  }),
+);
+export const gameSources = computed(() => sourceGroups.value.flatMap((group) => group.sources));
+export const selectedSource = computed(() => gameSources.value.find((source) => source.selected));
 
-const connection = shallowRef<ConnectionStatus>({ state: 'disconnected' });
-export const gameConnection = shallowReadonly(connection);
-
-export async function initGameConnection(): Promise<void> {
-  // 先监听再读快照，避免查询期间的连接变化丢失或被旧快照覆盖。
-  let receivedEvent = false;
-  await onGameConnectionChanged((status: ConnectionStatus) => {
-    receivedEvent = true;
-    connection.value = status;
-  });
-  const initial = await getGameConnection();
-  if (!receivedEvent) connection.value = initial;
+// 后台事件、初始化读取和点击选择的响应可能乱序到达。
+function apply(status: ConnectionStatus) {
+  if (status.revision >= connection.value.revision) connection.value = status;
 }
+export async function selectSource(id: number): Promise<void> {
+  apply(await selectGameSource(id));
+}
+export async function initGameConnection(): Promise<void> {
+  await onGameConnectionChanged(apply);
+  apply(await getGameConnection());
+}
+export type SourceGroup = (typeof sourceGroups.value)[number];

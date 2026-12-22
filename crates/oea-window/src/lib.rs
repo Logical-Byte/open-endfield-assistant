@@ -65,9 +65,17 @@ pub struct WindowQuery<'a> {
 ///
 /// 不恢复窗口、不改变前台窗口。非 Windows 平台返回 unsupported error。
 pub fn search(query: WindowQuery<'_>) -> anyhow::Result<Option<Window>> {
+    Ok(search_all(query)?
+        .into_iter()
+        .next()
+        .map(|(window, _)| window))
+}
+
+/// 按枚举顺序返回匹配的顶层窗口及当时的标题。
+pub fn search_all(query: WindowQuery<'_>) -> anyhow::Result<Vec<(Window, String)>> {
     #[cfg(windows)]
     {
-        windows::window::search(query)
+        windows::window::search_all(query)
     }
     #[cfg(not(windows))]
     {

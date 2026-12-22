@@ -9,27 +9,50 @@ pub struct AutomationLease<S> {
     pub invalidated: Arc<AtomicBool>,
 }
 
-pub struct State<S> {
-    pub source: Option<S>,
+pub struct Entry<S> {
+    pub id: u32,
+    pub source: S,
     missed_once: bool,
+}
+
+pub struct State<S> {
+    pub entries: Vec<Entry<S>>,
+    pub selected: Option<u32>,
+    pub revision: u32,
+    next_id: u32,
     lease: Weak<AtomicBool>,
 }
 
 impl<S> Default for State<S> {
     fn default() -> Self {
         Self {
-            source: None,
-            missed_once: false,
+            entries: vec![],
+            selected: None,
+            revision: 0,
+            next_id: 1,
             lease: Weak::new(),
         }
     }
 }
 
-impl<S: Clone> State<S> {
-    /// 处理快捷键或预览请求时，如果发现当前窗口已不符合条件，就让本轮任务停止使用它。
-    /// 只有后台检查才会更新连接状态，并统计连续多少次未找到当前游戏窗口。
+impl<S: Clone + PartialEq> State<S> {
+    pub fn occupied(&self) -> bool {
+        self.lease.upgrade().is_some()
+    }
+
+    pub fn select(&mut self, id: u32) {
+        if !self.occupied() && self.selected != Some(id) && self.source(id).is_some() {
+            self.selected = Some(id);
+            self.revision += 1;
+        }
+    }
+
+    pub fn source(&self, id: u32) -> Option<&S> {
+        self.entries.iter().find(|e| e.id == id).map(|e| &e.source)
+    }
+
     pub fn validated(&self, matches: impl FnOnce(&S) -> bool) -> Option<&S> {
-        let source = self.source.as_ref()?;
+        let source = self.source(self.selected?)?;
         if matches(source) {
             return Some(source);
         }
@@ -40,10 +63,10 @@ impl<S: Clone> State<S> {
     }
 
     pub fn acquire(&mut self) -> Option<AutomationLease<S>> {
-        if self.lease.upgrade().is_some() {
+        if self.occupied() {
             return None;
         }
-        let source = self.source.clone()?;
+        let source = self.source(self.selected?)?.clone();
         let invalidated = Arc::new(AtomicBool::new(false));
         self.lease = Arc::downgrade(&invalidated);
         Some(AutomationLease {
@@ -52,78 +75,106 @@ impl<S: Clone> State<S> {
         })
     }
 
-    pub fn refresh(
-        &mut self,
-        observe: impl FnOnce(&S) -> Option<S>,
-        discover: impl FnOnce() -> Option<S>,
-    ) {
-        if let Some(source) = &self.source {
-            if let Some(current) = observe(source) {
-                self.source = Some(current);
-                self.missed_once = false;
-                return;
+    pub fn refresh(&mut self, mut found: Vec<S>, same: impl Fn(&S, &S) -> bool) {
+        let mut changed = false;
+        let lease = self.lease.upgrade();
+        // 按已有顺序更新，避免前台窗口变化引起列表重排。
+        self.entries.retain_mut(|entry| {
+            if let Some(i) = found.iter().position(|s| same(&entry.source, s)) {
+                let next = found.remove(i);
+                changed |= entry.source != next;
+                entry.source = next;
+                entry.missed_once = false;
+                return true;
             }
-            if let Some(lease) = self.lease.upgrade() {
-                lease.store(true, Ordering::Release);
-                self.source = None;
-                self.missed_once = false;
-                return;
+            if self.selected == Some(entry.id)
+                && let Some(active) = &lease
+            {
+                active.store(true, Ordering::Release);
             }
-            if !self.missed_once {
-                self.missed_once = true;
-                return;
+            if !entry.missed_once {
+                entry.missed_once = true;
+                return true;
             }
+            if self.selected == Some(entry.id) {
+                self.selected = None;
+            }
+            changed = true;
+            false
+        });
+        for source in found {
+            self.entries.push(Entry {
+                id: self.next_id,
+                source,
+                missed_once: false,
+            });
+            self.next_id += 1;
+            changed = true;
         }
-        self.missed_once = false;
-        if self.lease.upgrade().is_none() {
-            self.source = discover();
+        if lease.is_none()
+            && self.selected.is_none()
+            && let [only] = self.entries.as_slice()
+        {
+            self.selected = Some(only.id);
+            changed = true;
+        }
+        if changed {
+            self.revision += 1;
         }
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_complete_round_never_selects_the_first_of_many() {
+        let mut state = State::default();
+        state.refresh(vec!["A", "B"], PartialEq::eq);
+        assert!(state.acquire().is_none());
+        let id = state.entries[1].id;
+        state.select(id);
+        state.refresh(vec!["B", "A"], PartialEq::eq);
+        assert_eq!(state.entries[1].id, id);
+        assert_eq!(state.acquire().unwrap().source, "B");
+    }
 
     #[test]
     fn idle_selection_survives_a_transient_miss() {
         let mut state = State::default();
-        state.refresh(|_| None, || Some("cloud"));
-        state.refresh(|_| None, || Some("desktop"));
-        assert_eq!(state.source, Some("cloud"));
-        state.refresh(|s| Some(*s), || Some("desktop"));
-        state.refresh(|_| None, || Some("desktop"));
-        assert_eq!(state.source, Some("cloud"));
-        state.refresh(|_| None, || Some("desktop"));
-        assert_eq!(state.source, Some("desktop"));
+        state.refresh(vec!["cloud"], PartialEq::eq);
+        let id = state.selected.unwrap();
+        state.refresh(vec!["desktop"], PartialEq::eq);
+        assert_eq!(state.selected, Some(id));
+        state.refresh(vec!["cloud", "desktop"], PartialEq::eq);
+        state.refresh(vec!["desktop"], PartialEq::eq);
+        assert_eq!(state.selected, Some(id));
+        state.refresh(vec!["desktop"], PartialEq::eq);
+        state.select(id);
+        assert_eq!(state.acquire().unwrap().source, "desktop");
     }
-
     #[test]
     fn lost_source_stays_invalid_and_reserved_until_drop() {
         let mut state = State::default();
-        state.refresh(|_| None, || Some("cloud"));
+        state.refresh(vec!["cloud"], PartialEq::eq);
         let lease = state.acquire().unwrap();
         assert!(state.acquire().is_none());
-        state.refresh(|_| None, || Some("desktop"));
-        assert!(state.source.is_none());
-        state.refresh(|s| Some(*s), || Some("cloud"));
+        state.refresh(vec!["desktop"], PartialEq::eq);
         assert!(lease.invalidated.load(Ordering::Acquire));
-        assert!(state.source.is_none());
+        state.refresh(vec!["desktop"], PartialEq::eq);
+        state.select(state.entries[0].id);
+        assert!(state.selected.is_none());
         drop(lease);
-        state.refresh(|_| None, || Some("desktop"));
+        state.refresh(vec!["desktop"], PartialEq::eq);
         assert_eq!(state.acquire().unwrap().source, "desktop");
     }
-
     #[test]
     fn a_mismatch_between_refreshes_invalidates_only_the_active_lease() {
         let mut state = State::default();
-        state.refresh(|_| None, || Some("cloud"));
+        state.refresh(vec!["cloud"], PartialEq::eq);
         let lease = state.acquire().unwrap();
         assert!(state.validated(|_| false).is_none());
-        state.refresh(|s| Some(*s), || Some("desktop"));
         assert!(lease.invalidated.load(Ordering::Acquire));
         drop(lease);
-        let next = state.acquire().unwrap();
-        assert!(!next.invalidated.load(Ordering::Acquire));
+        assert!(!state.acquire().unwrap().invalidated.load(Ordering::Acquire));
     }
 }
