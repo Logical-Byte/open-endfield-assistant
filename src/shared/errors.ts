@@ -228,6 +228,14 @@ export function formatBackendError(facts: ErrorFacts): string {
   }
 }
 
+/** 截图失败是否由游戏画面分辨率比例不支持导致。 */
+export function isUnsupportedResolution(facts: ErrorFacts | null): boolean {
+  if (!facts || facts.operation !== 'screenshot') return false;
+  const error = facts.error;
+  if (error?.kind !== 'gameEnvironment') return false;
+  return error.reason.kind === 'unsupportedResolution';
+}
+
 function formatUpdateError(reason: UpdateErrorReason): string {
   switch (reason.kind) {
     case 'cancelled':

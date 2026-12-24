@@ -5,6 +5,7 @@ use std::{fs, io::Cursor};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use image::ImageFormat;
 use serde::{Deserialize, Serialize};
+use tauri::Manager;
 use tracing::{debug, error, info, trace, warn};
 use ts_rs::TS;
 
@@ -195,6 +196,22 @@ pub fn select_game_source(state: tauri::State<Controller>, id: u32) -> game::Con
         return state.game.status();
     }
     state.game.select(id)
+}
+
+/// 按用户请求把指定游戏来源调整为 1280×720。
+#[tauri::command]
+pub async fn resize_game_source_720p(
+    app_handle: tauri::AppHandle,
+    id: u32,
+) -> Result<(), game::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app_handle.state::<Controller>().game.resize_720p(id)
+    })
+    .await
+    .map_err(|error| {
+        error!(error = %error, "调整游戏来源到 1280×720 的后台任务异常终止");
+        game::Error::WindowUnavailable
+    })?
 }
 
 /// 截取游戏窗口画面：按指定尺寸缩放并编码为指定格式（`png` / `jpeg` / `webp`），

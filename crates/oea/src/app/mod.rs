@@ -54,6 +54,7 @@ pub fn run() {
             commands::get_automation_status,
             commands::get_game_connection,
             commands::select_game_source,
+            commands::resize_game_source_720p,
             commands::get_archive_catalog,
             commands::quit,
             commands::open_log_dir,

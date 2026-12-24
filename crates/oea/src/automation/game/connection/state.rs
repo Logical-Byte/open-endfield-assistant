@@ -3,7 +3,8 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-/// 占用从接受启动请求延续到画面释放。后台只持有弱引用，准备失败也会自动解除占用。
+/// 占用从接受启动请求延续到画面释放，也用于用户主动调整窗口时阻止并发操作。
+/// 后台只持有弱引用，准备失败也会自动解除占用。
 pub struct AutomationLease<S> {
     pub source: S,
     pub invalidated: Arc<AtomicBool>,
@@ -63,10 +64,15 @@ impl<S: Clone + PartialEq> State<S> {
     }
 
     pub fn acquire(&mut self) -> Option<AutomationLease<S>> {
+        let id = self.selected?;
+        self.acquire_source(id)
+    }
+
+    pub fn acquire_source(&mut self, id: u32) -> Option<AutomationLease<S>> {
         if self.occupied() {
             return None;
         }
-        let source = self.source(self.selected?)?.clone();
+        let source = self.source(id)?.clone();
         let invalidated = Arc::new(AtomicBool::new(false));
         self.lease = Arc::downgrade(&invalidated);
         Some(AutomationLease {
@@ -190,5 +196,17 @@ mod tests {
         assert!(lease.invalidated.load(Ordering::Acquire));
         drop(lease);
         assert!(!state.acquire().unwrap().invalidated.load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn a_manual_resize_can_reserve_an_unselected_source() {
+        let mut state = State::default();
+        state.refresh(vec!["A", "B"], PartialEq::eq);
+        let previewed = state.entries[1].id;
+        let lease = state.acquire_source(previewed).unwrap();
+        assert_eq!(lease.source, "B");
+        assert!(state.acquire_source(state.entries[0].id).is_none());
+        drop(lease);
+        assert!(state.acquire_source(state.entries[0].id).is_some());
     }
 }
