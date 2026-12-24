@@ -32,3 +32,8 @@ export async function onGameConnectionChanged(
 export function selectGameSource(id: number): Promise<ConnectionStatus> {
   return invoke<ConnectionStatus>('select_game_source', { id });
 }
+
+/** 按用户请求把指定游戏来源调整为 1280×720。 */
+export async function resizeGameSource720p(id: number): Promise<void> {
+  await invoke('resize_game_source_720p', { id });
+}

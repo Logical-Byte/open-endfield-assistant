@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { computed } from 'vue';
-import { formatBackendError, normalizeBackendError } from './errors';
+import { formatBackendError, isUnsupportedResolution, normalizeBackendError } from './errors';
 import { i18n } from './i18n';
 
 vi.mock('@/features/log/ipc', () => ({ logError: vi.fn().mockResolvedValue(undefined) }));
@@ -43,4 +43,21 @@ it('嵌套环境事实缺少尺寸时使用操作级提示，不插入无效参�
     { operation: 'automation' },
   );
   expect(formatBackendError(facts)).toBe('自动化任务失败，请查看日志。');
+});
+
+it('仅截图的分辨率不支持错误允许手动调整云游戏窗口', () => {
+  const unsupported = normalizeBackendError(
+    {
+      kind: 'gameEnvironment',
+      reason: { kind: 'unsupportedResolution', width: 2560, height: 911 },
+    },
+    { operation: 'screenshot' },
+  );
+  expect(isUnsupportedResolution(unsupported)).toBe(true);
+  expect(
+    isUnsupportedResolution(
+      normalizeBackendError({ kind: 'captureFailed' }, { operation: 'screenshot' }),
+    ),
+  ).toBe(false);
+  expect(isUnsupportedResolution(null)).toBe(false);
 });

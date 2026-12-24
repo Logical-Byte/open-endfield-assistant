@@ -116,6 +116,25 @@ impl ConnectionManager {
         };
         source.connect(ConnectionMode::Monitor, None)
     }
+
+    /// 按用户请求把指定游戏来源调整为 1280×720。
+    ///
+    /// 与自动化任务共用来源占用与窗口准备流程，任务占用来源时拒绝调整。
+    pub(crate) fn resize_720p(&self, id: u32) -> Result<(), Error> {
+        let lease = {
+            let mut state = self.state.lock().unwrap();
+            let target_valid = if state.selected == Some(id) {
+                state.validated(Source::matches).is_some()
+            } else {
+                state.source(id).is_some_and(Source::matches)
+            };
+            if !target_valid {
+                return Err(Error::WindowUnavailable);
+            }
+            state.acquire_source(id).ok_or(Error::WindowUnavailable)?
+        };
+        lease.connect().map(|_| ())
+    }
 }
 
 impl AutomationLease {
@@ -134,5 +153,6 @@ mod tests {
         let game = ConnectionManager::default();
         assert!(matches!(game.acquire(false), Err(Error::WindowUnavailable)));
         assert!(matches!(game.monitor(1), Err(Error::WindowUnavailable)));
+        assert!(matches!(game.resize_720p(1), Err(Error::WindowUnavailable)));
     }
 }

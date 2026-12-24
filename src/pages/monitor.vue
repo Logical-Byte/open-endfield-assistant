@@ -8,13 +8,16 @@ import {
   selectedSource,
   sourceGroups,
 } from '@/features/monitor/connection';
+import { resizeGameSource720p } from '@/features/monitor/ipc';
 import { usePreview } from '@/features/monitor/preview';
-import { formatBackendError } from '@/shared/errors';
+import { formatBackendError, isUnsupportedResolution } from '@/shared/errors';
 import { useAppI18n } from '@/shared/i18n';
+import { useTranslatedToast } from '@/shared/i18n/toast';
 import type { ScreenshotFormat } from '@/shared/types/monitor';
 import { computed, ref, watch, onWatcherCleanup } from 'vue';
 
 const { t } = useAppI18n();
+const toast = useTranslatedToast();
 
 const formatOptions: { label: string; value: ScreenshotFormat }[] = [
   { label: 'JPEG', value: 'jpeg' },
@@ -52,11 +55,28 @@ const previewSource = computed(
 const previewId = computed((): number | null => previewSource.value?.id ?? null);
 const { fps, format, running, imageUrl, error } = usePreview(previewId);
 const previewAction = computed((): string => t(running.value ? 'monitor.pause' : 'monitor.resume'));
+const resizing = ref(false);
+const canResizeCloud = computed(
+  (): boolean =>
+    previewSource.value?.kind === 'browserCloud' && isUnsupportedResolution(error.value),
+);
 const emptyMessage = computed((): string => {
   if (error.value) return formatBackendError(error.value);
   if (previewSource.value) return t(running.value ? 'monitor.empty' : 'monitor.previewPaused');
   return t(gameSources.value.length ? 'monitor.choose' : 'monitor.noGame');
 });
+async function resizeCloud(): Promise<void> {
+  const source = previewSource.value;
+  if (!source || busy.value || resizing.value) return;
+  resizing.value = true;
+  try {
+    await resizeGameSource720p(source.id);
+  } catch {
+    toast.add({ color: 'error' }, () => ({ title: t('monitor.resizeFailed') }));
+  } finally {
+    resizing.value = false;
+  }
+}
 </script>
 <template>
   <div class="grid h-full grid-cols-[minmax(14rem,32%)_minmax(0,1fr)] gap-3">
@@ -109,14 +129,24 @@ const emptyMessage = computed((): string => {
                 previewSource.label
               }}</strong>
               {{ emptyMessage }}
-              <UButton
-                v-if="error"
-                color="neutral"
-                icon="i-lucide-file-text"
-                :label="t('common.viewLogs')"
-                to="/log"
-                variant="link"
-              />
+              <div v-if="error" class="flex flex-wrap items-center justify-center gap-2">
+                <UButton
+                  color="neutral"
+                  icon="i-lucide-file-text"
+                  :label="t('common.viewLogs')"
+                  to="/log"
+                  variant="link"
+                />
+                <UButton
+                  v-if="canResizeCloud"
+                  color="neutral"
+                  :disabled="busy || resizing"
+                  icon="i-lucide-monitor-check"
+                  :label="t('monitor.set720p')"
+                  variant="link"
+                  @click="resizeCloud"
+                />
+              </div>
             </div>
             <UBadge
               v-if="previewSource && !previewSource.selected"
