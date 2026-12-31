@@ -39,7 +39,8 @@
     "screenshot": {
       "captureFailed": "无法截取游戏画面，请恢复游戏窗口并确认当前标签页。",
       "encodingFailed": "无法编码截图，请尝试其他截图格式。",
-      "failed": "截图失败，请查看日志了解原因。"
+      "failed": "截图失败，请查看日志了解原因。",
+      "invalidContent": "无法确定游戏内容区域，请检查游戏窗口后重试。"
     },
     "update": {
       "busy": "已有更新操作正在进行，请稍后重试。",
@@ -185,6 +186,7 @@
     "browserCloud": "浏览器云游戏",
     "choose": "请选择游戏来源",
     "connected": "{{source}}（{{title}}）",
+    "contentSize": "游戏内容区域：{{width}} × {{height}}",
     "desktop": "游戏客户端",
     "detected": "已检测到窗口",
     "disconnected": "未连接",

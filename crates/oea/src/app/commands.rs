@@ -197,8 +197,17 @@ pub fn select_game_source(state: tauri::State<Controller>, id: u32) -> game::Con
     state.game.select(id)
 }
 
-/// 截取游戏窗口画面：按指定尺寸缩放并编码为指定格式（`png` / `jpeg` / `webp`），
-/// 返回 `base64` 编码的图片数据（不含 `data URL` 前缀，由前端拼接）。
+/// 同一帧的预览图片和缩放前游戏内容区域的物理像素尺寸。
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "monitor/")]
+pub struct Screenshot {
+    data: String,
+    content_width: u32,
+    content_height: u32,
+}
+
+/// 以指定宽高为上限等比缩小游戏画面，保留原始比例。
 ///
 /// 本命令每次调用只执行一次截图；帧率控制、定时轮询等逻辑全部由前端负责。
 #[tauri::command]
@@ -208,23 +217,40 @@ pub async fn screenshot(
     width: u32,
     height: u32,
     format: ScreenshotFormat,
-) -> Result<String, ScreenshotError> {
+) -> Result<Screenshot, ScreenshotError> {
     let mut surface = state
         .game
         .monitor(id)
         .map_err(|reason| ScreenshotError::GameEnvironment { reason })?;
-    let resized = surface
-        .screenshot_with_size(ScreenshotSize::Exact { width, height })
+    let content = surface
+        .screenshot_with_size(ScreenshotSize::Native)
         .map_err(|error| match error {
             CaptureError::GameEnvironment(reason) => ScreenshotError::GameEnvironment { reason },
             CaptureError::CaptureFailed => ScreenshotError::CaptureFailed,
         })?;
 
+    encode_preview(content, width, height, format)
+}
+
+fn encode_preview(
+    content: image::RgbaImage,
+    width: u32,
+    height: u32,
+    format: ScreenshotFormat,
+) -> Result<Screenshot, ScreenshotError> {
+    let (content_width, content_height) = content.dimensions();
+    let mut image = image::DynamicImage::ImageRgba8(content);
+    if content_width > width || content_height > height {
+        image = image.resize(
+            width.max(1),
+            height.max(1),
+            image::imageops::FilterType::Triangle,
+        );
+    }
     // 按格式编码（JPEG 不支持 alpha 通道，先转 RGB 再编码）
     let image_format = format.to_image_format();
     let mut buf = Cursor::new(Vec::new());
 
-    let image = image::DynamicImage::ImageRgba8(resized);
     let image = match format {
         ScreenshotFormat::Jpeg => image::DynamicImage::ImageRgb8(image.to_rgb8()),
         ScreenshotFormat::Png | ScreenshotFormat::Webp => image,
@@ -234,8 +260,11 @@ pub async fn screenshot(
         ScreenshotError::EncodingFailed
     })?;
 
-    // `base64` 编码返回
-    Ok(STANDARD.encode(buf.into_inner()))
+    Ok(Screenshot {
+        data: STANDARD.encode(buf.into_inner()),
+        content_width,
+        content_height,
+    })
 }
 
 /// 写一条 TRACE 级日志到后端日志系统（进入文件 / 控制台，并广播给所有前端窗口）。
@@ -268,4 +297,29 @@ pub fn log_warn(message: String) {
 #[tauri::command]
 pub fn log_error(message: String) {
     error!("{}", message);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn preview_keeps_original_dimensions_and_only_scales_down_to_fit() {
+        for (width, height, expected) in [
+            (1600, 1000, (1152, 720)),
+            (2560, 1080, (1280, 540)),
+            (640, 480, (640, 480)),
+        ] {
+            let frame = encode_preview(
+                image::RgbaImage::new(width, height),
+                1280,
+                720,
+                ScreenshotFormat::Png,
+            )
+            .unwrap();
+            assert_eq!((frame.content_width, frame.content_height), (width, height));
+            let png = STANDARD.decode(frame.data).unwrap();
+            let image = image::load_from_memory(&png).unwrap();
+            assert_eq!((image.width(), image.height()), expected);
+        }
+    }
 }
