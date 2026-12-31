@@ -5,7 +5,11 @@ import type { Screenshot } from '@/shared/types/monitor';
 import { screenshot } from './ipc';
 import { usePreview } from './preview';
 
-function frame(data: string, contentWidth = 1600, contentHeight = 1000): Screenshot {
+function frame(
+  data: string,
+  contentWidth: number = 1600,
+  contentHeight: number = 1000,
+): Screenshot {
   return { data, contentWidth, contentHeight };
 }
 

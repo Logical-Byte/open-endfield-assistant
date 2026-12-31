@@ -41,9 +41,6 @@ watch(candidate, (id: number | null) => {
   }, 200);
   onWatcherCleanup(() => clearTimeout(timer));
 });
-watch(busy, () => {
-  hovered.value = null;
-});
 const previewSource = computed(
   (): SourceItem | undefined =>
     gameSources.value.find((s: SourceItem): boolean => s.id === temporaryId.value) ??
@@ -51,6 +48,12 @@ const previewSource = computed(
 );
 const previewId = computed((): number | null => previewSource.value?.id ?? null);
 const { fps, format, running, frame, error } = usePreview(previewId);
+function hoverSource(id: number | null) {
+  if (running.value) hovered.value = id;
+}
+watch([busy, running], () => {
+  hovered.value = null;
+});
 const previewAction = computed((): string => t(running.value ? 'monitor.pause' : 'monitor.resume'));
 const emptyMessage = computed((): string => {
   if (error.value) return formatBackendError(error.value);
@@ -71,7 +74,7 @@ const emptyMessage = computed((): string => {
           :busy="busy"
           class="not-first:border-t not-first:border-default not-first:pt-4"
           :group="group"
-          @hover="hovered = $event"
+          @hover="hoverSource"
         />
       </div>
     </WorkspaceCard>
