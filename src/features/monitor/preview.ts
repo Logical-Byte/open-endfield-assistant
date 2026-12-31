@@ -3,17 +3,23 @@ import type { ScreenshotFormat } from '@/shared/types/monitor';
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue';
 import { screenshot } from './ipc';
 
+interface PreviewFrame {
+  imageUrl: string;
+  contentWidth: number;
+  contentHeight: number;
+}
+
 export function usePreview(sourceId: Readonly<Ref<number | null>>): {
   fps: Ref<number>;
   format: Ref<ScreenshotFormat>;
   running: Ref<boolean>;
-  imageUrl: Ref<string | null>;
+  frame: Ref<PreviewFrame | null>;
   error: Ref<ErrorFacts | null>;
 } {
   const fps = ref(1);
   const format = ref<ScreenshotFormat>('jpeg');
   const running = ref(true);
-  const imageUrl = ref<string | null>(null);
+  const frame = ref<PreviewFrame | null>(null);
   const error = ref<ErrorFacts | null>(null);
   const enabled = computed((): boolean => sourceId.value !== null && running.value);
   let capturing = false;
@@ -32,13 +38,17 @@ export function usePreview(sourceId: Readonly<Ref<number | null>>): {
     if (source === null) return;
     capturing = true;
     try {
-      const data = await screenshot(source, 1280, 720, encoding);
+      const { data, contentWidth, contentHeight } = await screenshot(source, 1280, 720, encoding);
       if (!enabled.value || request !== generation) return;
-      imageUrl.value = `data:image/${encoding};base64,${data}`;
+      frame.value = {
+        imageUrl: `data:image/${encoding};base64,${data}`,
+        contentWidth,
+        contentHeight,
+      };
       error.value = null;
     } catch (reason: unknown) {
       if (!enabled.value || request !== generation) return;
-      imageUrl.value = null;
+      frame.value = null;
       error.value = normalizeBackendError(reason, { operation: 'screenshot' });
     } finally {
       capturing = false;
@@ -53,7 +63,7 @@ export function usePreview(sourceId: Readonly<Ref<number | null>>): {
     sourceId,
     () => {
       generation++;
-      imageUrl.value = null;
+      frame.value = null;
       error.value = null;
       void capture();
     },
@@ -73,5 +83,5 @@ export function usePreview(sourceId: Readonly<Ref<number | null>>): {
     },
     { immediate: true },
   );
-  return { fps, format, running, imageUrl, error };
+  return { fps, format, running, frame, error };
 }

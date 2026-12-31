@@ -50,7 +50,7 @@ const previewSource = computed(
     selectedSource.value,
 );
 const previewId = computed((): number | null => previewSource.value?.id ?? null);
-const { fps, format, running, imageUrl, error } = usePreview(previewId);
+const { fps, format, running, frame, error } = usePreview(previewId);
 const previewAction = computed((): string => t(running.value ? 'monitor.pause' : 'monitor.resume'));
 const emptyMessage = computed((): string => {
   if (error.value) return formatBackendError(error.value);
@@ -85,10 +85,10 @@ const emptyMessage = computed((): string => {
             class="relative grid aspect-video place-items-center overflow-hidden rounded-xl border border-default bg-elevated/50"
           >
             <img
-              v-if="imageUrl"
+              v-if="frame"
               :alt="t('monitor.imageAlt')"
               class="absolute size-full object-contain"
-              :src="imageUrl"
+              :src="frame.imageUrl"
             />
             <div
               v-else
@@ -124,12 +124,9 @@ const emptyMessage = computed((): string => {
               color="neutral"
               >{{ t('monitor.temporary', { name: previewSource.label }) }}</UBadge
             >
-            <UBadge
-              v-else-if="!running && imageUrl"
-              class="absolute top-3 right-3"
-              color="neutral"
-              >{{ t('monitor.previewPaused') }}</UBadge
-            >
+            <UBadge v-else-if="!running && frame" class="absolute top-3 right-3" color="neutral">{{
+              t('monitor.previewPaused')
+            }}</UBadge>
           </div>
           <div v-if="previewSource" class="mt-2 flex min-h-8 flex-wrap items-center gap-1 text-sm">
             <UTooltip :text="previewSource.title"
@@ -164,6 +161,11 @@ const emptyMessage = computed((): string => {
               />
             </div>
           </div>
+          <p v-if="previewSource" class="min-h-5 text-xs text-muted tabular-nums">
+            <template v-if="frame">{{
+              t('monitor.contentSize', { width: frame.contentWidth, height: frame.contentHeight })
+            }}</template>
+          </p>
         </div>
       </div>
     </WorkspaceCard>

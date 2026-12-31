@@ -51,11 +51,9 @@ pub struct ResolutionTransform {
 }
 
 impl ResolutionTransform {
-    /// 创建转换器，并确认内容区域可用且与 720p 识别空间的比例兼容。
+    /// 预览只要求内容区域非空且在客户区内。
     pub fn new(physical: Resolution, content: ContentRect) -> Result<Self, GameEnvironmentError> {
-        let transform = Self { physical, content };
-        let canonical = transform.canonical();
-        let content_size = transform.content_size();
+        Resolution::new(content.width, content.height)?;
         let right = i64::from(content.x) + i64::from(content.width);
         let bottom = i64::from(content.y) + i64::from(content.height);
         let fits = content.x >= 0
@@ -71,6 +69,12 @@ impl ResolutionTransform {
             });
         }
 
+        Ok(Self { physical, content })
+    }
+
+    fn validate_aspect_ratio(&self) -> Result<(), GameEnvironmentError> {
+        let canonical = self.canonical();
+        let content_size = self.content_size();
         let width_scaled = u64::from(content_size.width) * u64::from(canonical.height);
         let height_scaled = u64::from(content_size.height) * u64::from(canonical.width);
 
@@ -81,7 +85,7 @@ impl ResolutionTransform {
             });
         }
 
-        Ok(transform)
+        Ok(())
     }
 
     /// 将调用方保证有效的 720p 识别坐标翻译为客户区内的物理坐标。
@@ -101,6 +105,7 @@ impl ResolutionTransform {
 
     /// 校验物理截图尺寸，裁剪出内容区域，并将其归一化到 720p 识别空间。
     pub fn to_canonical_image(&self, image: RgbaImage) -> Result<RgbaImage, GameEnvironmentError> {
+        self.validate_aspect_ratio()?;
         let cropped = self.to_content_image(image)?;
         let canonical = self.canonical();
         if cropped.width() == canonical.width && cropped.height() == canonical.height {
@@ -191,8 +196,18 @@ mod tests {
         let full_hd = Resolution::new(1920, 1080).unwrap();
         let rounded_768p = Resolution::new(1366, 768).unwrap();
 
-        assert!(ResolutionTransform::new(full_hd, full_client(1920, 1080)).is_ok());
-        assert!(ResolutionTransform::new(rounded_768p, full_client(1366, 768)).is_ok());
+        assert!(
+            ResolutionTransform::new(full_hd, full_client(1920, 1080))
+                .unwrap()
+                .validate_aspect_ratio()
+                .is_ok()
+        );
+        assert!(
+            ResolutionTransform::new(rounded_768p, full_client(1366, 768))
+                .unwrap()
+                .validate_aspect_ratio()
+                .is_ok()
+        );
     }
 
     #[test]
@@ -210,10 +225,24 @@ mod tests {
     }
 
     #[test]
-    fn transform_rejects_incompatible_resolution() {
-        let incompatible = Resolution::new(1600, 1000).unwrap();
-
-        assert!(ResolutionTransform::new(incompatible, full_client(1600, 1000)).is_err());
+    fn non_widescreen_viewport_can_be_previewed_but_not_normalized() {
+        let viewport = ContentRect {
+            x: 0,
+            y: 24,
+            width: 640,
+            height: 480,
+        };
+        let transform =
+            ResolutionTransform::new(Resolution::new(640, 504).unwrap(), viewport).unwrap();
+        let raw = RgbaImage::new(640, 504);
+        assert_eq!(
+            transform
+                .to_content_image(raw.clone())
+                .unwrap()
+                .dimensions(),
+            (640, 480)
+        );
+        assert!(transform.to_canonical_image(raw).is_err());
     }
 
     #[test]

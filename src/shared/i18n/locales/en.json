@@ -39,7 +39,8 @@
     "screenshot": {
       "captureFailed": "Unable to capture the game. Restore the game window and check the active browser tab.",
       "encodingFailed": "Unable to encode the screenshot. Try a different image format.",
-      "failed": "The screenshot failed. Check the logs for more information."
+      "failed": "The screenshot failed. Check the logs for more information.",
+      "invalidContent": "Cannot determine the game content area. Check the game window and try again."
     },
     "update": {
       "busy": "Another update operation is in progress. Try again later.",
@@ -185,6 +186,7 @@
     "browserCloud": "Cloud gaming",
     "choose": "Select a game source",
     "connected": "{{source}} ({{title}})",
+    "contentSize": "Game content area: {{width}} × {{height}}",
     "desktop": "Game client",
     "detected": "Window detected",
     "disconnected": "Disconnected",

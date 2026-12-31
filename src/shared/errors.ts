@@ -219,6 +219,8 @@ export function formatBackendError(facts: ErrorFacts): string {
     case 'screenshot':
       switch (facts.error.kind) {
         case 'gameEnvironment':
+          if (facts.error.reason.kind === 'unsupportedResolution')
+            return t('errors.screenshot.invalidContent');
           return formatGameEnvironmentError(facts.error.reason);
         case 'captureFailed':
           return t('errors.screenshot.captureFailed');
