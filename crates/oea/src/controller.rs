@@ -12,7 +12,7 @@ use tauri::{AppHandle, Manager};
 use tracing::{info, warn};
 
 use crate::{
-    automation::{self, archive_scan},
+    automation::{self, archive_scan, game},
     data::{AppData, archive},
     navigation::Navigator,
     settings,
@@ -27,6 +27,7 @@ pub struct Controller {
     ocr: Arc<Mutex<vision::ocr::OcrEngine>>,
     /// 导航器（本游戏全部场景，跨线程共享只读）
     navigator: Arc<Navigator>,
+    pub(crate) game: game::ConnectionManager,
     /// 全局唯一自动化任务运行时
     automation_runtime: Arc<automation::Runtime>,
     /// 各领域的只读运行时数据，启动时统一加载
@@ -48,6 +49,7 @@ impl Controller {
             settings_store,
             ocr,
             navigator,
+            game: game::ConnectionManager::default(),
             automation_runtime,
             app_data: Arc::new(app_data),
             update_installing: Mutex::new(false),
@@ -86,25 +88,43 @@ impl Controller {
     pub(crate) fn start_automation(
         &self,
         request: automation::StartRequest,
-    ) -> Result<(), settings::SettingsError> {
+    ) -> Result<(), automation::Error> {
+        self.start_with_scope(request, false)
+    }
+
+    fn start_with_scope(
+        &self,
+        request: automation::StartRequest,
+        require_foreground: bool,
+    ) -> Result<(), automation::Error> {
         let installing = self.update_installing.lock().unwrap();
         if *installing {
             warn!("正在安装更新，拒绝启动自动化任务");
             return Ok(());
         }
-        let settings = self.settings_snapshot()?;
-        match request {
-            automation::StartRequest::ArchiveScan { worker_type } => {
+        let settings =
+            self.settings_snapshot()
+                .map_err(|error| automation::WorkerError::Custom {
+                    message: error.to_string(),
+                })?;
+        let automation::StartRequest::ArchiveScan { worker_type } = request;
+        let task = automation::TaskKind::ArchiveScan;
+        match worker_type {
+            automation::WorkerType::Production => {
+                // 在发布 `Running` 之前锁定来源，未连接时保留上一轮扫描结果。
+                let lease = self
+                    .game
+                    .acquire(require_foreground)
+                    .map_err(automation::capabilities::Error::from)
+                    .map_err(automation::WorkerError::from)?;
                 self.automation_runtime
-                    .start(automation::TaskKind::ArchiveScan, || match worker_type {
-                        automation::WorkerType::Production => {
-                            Box::new(self.archive_scan_worker(settings))
-                        }
-                        automation::WorkerType::Simulation => Box::new(
-                            archive_scan::SimulationWorker::new(Arc::clone(&self.app_data)),
-                        ),
-                    })
+                    .start(task, || Box::new(self.archive_scan_worker(settings, lease)));
             }
+            automation::WorkerType::Simulation => self.automation_runtime.start(task, || {
+                Box::new(archive_scan::SimulationWorker::new(Arc::clone(
+                    &self.app_data,
+                )))
+            }),
         }
         Ok(())
     }
@@ -135,14 +155,27 @@ impl Controller {
 
     /// 档案扫描专属快捷入口，供托盘和引号热键维持现有切换行为。
     pub fn toggle_archive_scan(&self) {
+        self.toggle_archive_scan_with_scope(false);
+    }
+
+    pub(crate) fn toggle_archive_scan_from_hotkey(&self, app_foreground: bool) -> bool {
+        if !app_foreground && !self.game.is_foreground() {
+            return false;
+        }
+        self.toggle_archive_scan_with_scope(!app_foreground);
+        true
+    }
+
+    fn toggle_archive_scan_with_scope(&self, require_foreground: bool) {
         if self.automation_status().is_active() {
             self.stop_automation();
-        } else {
-            if let Err(error) = self.start_automation(automation::StartRequest::ArchiveScan {
+        } else if let Err(error) = self.start_with_scope(
+            automation::StartRequest::ArchiveScan {
                 worker_type: automation::WorkerType::Production,
-            }) {
-                warn!(error = %error, "设置不可用，未启动档案扫描");
-            }
+            },
+            require_foreground,
+        ) {
+            warn!(%error, "未启动档案扫描");
         }
     }
 
@@ -160,9 +193,14 @@ impl Controller {
         app_handle.exit(0);
     }
 
-    fn archive_scan_worker(&self, settings: settings::OeaSettings) -> archive_scan::Worker {
+    fn archive_scan_worker(
+        &self,
+        settings: settings::OeaSettings,
+        lease: game::AutomationLease,
+    ) -> archive_scan::Worker {
         archive_scan::Worker::new(
             settings,
+            lease,
             Arc::clone(&self.ocr),
             Arc::clone(&self.navigator),
             Arc::clone(&self.app_data),

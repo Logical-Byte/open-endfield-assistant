@@ -14,6 +14,7 @@ use crate::{
     automation::{
         self, Clock, EventSink, Input, Ocr, ScreenCapture, StopToken, TemplateMatching,
         TemplateTarget, capabilities,
+        game::AutomationLease,
         runtime::{self, WorkerExit},
         session::Session,
         sound::{self, Cue},
@@ -31,6 +32,7 @@ use super::{matching, reporting::ScanReporter};
 /// 一次真实扫描所需的协作者，由控制器在任务获准启动后创建。
 pub(crate) struct Worker {
     settings: settings::OeaSettings,
+    lease: AutomationLease,
     ocr: Arc<Mutex<vision::ocr::OcrEngine>>,
     navigator: Arc<Navigator>,
     app_data: Arc<AppData>,
@@ -39,12 +41,14 @@ pub(crate) struct Worker {
 impl Worker {
     pub(crate) fn new(
         settings: settings::OeaSettings,
+        lease: AutomationLease,
         ocr: Arc<Mutex<vision::ocr::OcrEngine>>,
         navigator: Arc<Navigator>,
         app_data: Arc<AppData>,
     ) -> Self {
         Self {
             settings,
+            lease,
             ocr,
             navigator,
             app_data,
@@ -55,19 +59,20 @@ impl Worker {
 impl runtime::Worker for Worker {
     fn run(self: Box<Self>, stop: StopToken, events: Arc<dyn EventSink>) -> WorkerExit {
         let mut capture: Option<CaptureSummary> = None;
-        let result = execute_session(&self, stop, events, &mut capture);
+        let volume = self.settings.sound_volume;
+        let result = execute_session(*self, stop, events, &mut capture);
         let exit = WorkerExit { result, capture };
         let sound = match &exit.result {
             Ok(()) => Cue::Enable,
             Err(_) => Cue::Disable,
         };
-        sound::play(self.settings.sound_volume, sound);
+        sound::play(volume, sound);
         exit
     }
 }
 
 fn execute_session(
-    worker: &Worker,
+    worker: Worker,
     stop: StopToken,
     events: Arc<dyn EventSink>,
     capture: &mut Option<CaptureSummary>,
@@ -78,13 +83,16 @@ fn execute_session(
         capabilities::Error::ExecutionFailed
     })?;
     let templates = TemplateLoader::new(paths.templates_dir());
-    let mut session = Session::connect(&worker.ocr, templates, stop)?;
+    let mut session = Session::connect(worker.lease, &worker.ocr, templates, stop)?;
 
     // 停止请求可能发生在连接过程中，不能让它被清除或跳过。
     session.check_stop()?;
 
-    // 扫描需要向游戏发送输入，先让游戏进入可接受输入的状态（失败不阻断）。
+    // 扫描需要向游戏发送输入，激活失败后可在输入前重试，来源失效则立即结束。
     if let Err(error) = session.activate() {
+        if matches!(error, capabilities::Error::GameEnvironment { .. }) {
+            return Err(error.into());
+        }
         warn!("无法激活游戏画面: {error:#}，继续尝试执行任务");
     }
 

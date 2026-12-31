@@ -7,11 +7,13 @@ mod hdr;
 mod search;
 mod unity;
 
-pub(crate) use activation::{is_foreground, request_activation, restore_if_minimized};
+pub(crate) use activation::{
+    activate_and_wait, is_foreground, request_activation, restore_if_minimized,
+};
 pub(crate) use chromium::resize_viewport;
 pub(crate) use geometry::{adjust_client_to_work_area, client_size, resize_client};
 pub(crate) use hdr::is_hdr_enabled_on_window_monitor;
-pub(crate) use search::search;
+pub(crate) use search::{matching_title, search};
 pub(crate) use unity::ensure_windowed as ensure_unity_windowed;
 
 use crate::{ContentKind, ContentRect, Window};

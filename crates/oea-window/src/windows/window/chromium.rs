@@ -47,10 +47,15 @@ pub(super) fn viewport_rect(window: Window) -> anyhow::Result<ContentRect> {
 /// 按实测边距反推目标客户区尺寸，直到客户区与视口同时稳定。
 ///
 /// 全屏时先激活浏览器并长按 `Esc` 退出，失败则中止调整。
-pub(crate) fn resize_viewport(window: Window, width: i32, height: i32) -> anyhow::Result<()> {
+pub(crate) fn resize_viewport(
+    window: Window,
+    width: i32,
+    height: i32,
+    validate: impl Fn() -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
     ensure!(width > 0 && height > 0, "窗口视口尺寸必须为正数");
     activation::restore(window).context("恢复云游戏窗口超时")?;
-    exit_fullscreen(window)?;
+    exit_fullscreen(window, &validate)?;
 
     let mut stable_since = None;
     wait_until(|| {
@@ -62,6 +67,7 @@ pub(crate) fn resize_viewport(window: Window, width: i32, height: i32) -> anyhow
             return Ok(stable_since.get_or_insert_with(Instant::now).elapsed() >= SIZE_SETTLE_TIME);
         }
         stable_since = None;
+        validate()?;
         geometry::set_client_size(window, target_width, target_height)?;
         Ok(false)
     })
@@ -73,12 +79,16 @@ pub(crate) fn resize_viewport(window: Window, width: i32, height: i32) -> anyhow
 /// 云游戏页面在播放时会锁住键盘，普通按键（包括 `F11` 与短按 `Esc`）到不了浏览器；
 /// 但 Chromium 把「长按 `Esc`」当作退出全屏的手势，键盘锁不会拦截它。
 /// 全屏窗口的几何由浏览器锁定，不先退出全屏就无法调整视口尺寸。
-fn exit_fullscreen(window: Window) -> anyhow::Result<()> {
+fn exit_fullscreen(
+    window: Window,
+    before_input: impl FnOnce() -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
     if !is_fullscreen(window)? {
         return Ok(());
     }
     // 物理按键只发送给前台窗口，跨输入队列激活异步完成，以实际前台窗口为准。
     activation::activate_and_wait(window)?;
+    before_input()?;
 
     debug!("长按 Esc 退出云游戏窗口全屏");
     input::hold_key(VK_ESCAPE.0, FULLSCREEN_EXIT_HOLD)?;

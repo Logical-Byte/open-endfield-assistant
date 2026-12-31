@@ -27,19 +27,14 @@ fn find_exact(class_name: Option<&str>, title: &str) -> anyhow::Result<Option<Wi
 }
 
 fn find_first_matching(query: WindowQuery<'_>) -> anyhow::Result<Option<Window>> {
-    let mut state = Search {
-        class_name: query.class_name,
-        title: query.title,
-        found: None,
-    };
+    let mut state = Search { query, found: None };
     let state_ptr = (&raw mut state) as isize;
     unsafe { EnumWindows(Some(enum_windows), LPARAM(state_ptr)) }?;
     Ok(state.found.map(|raw| Window { raw }))
 }
 
 struct Search<'a> {
-    class_name: Option<&'a str>,
-    title: Option<TitleMatch<'a>>,
+    query: WindowQuery<'a>,
     found: Option<HWND>,
 }
 
@@ -49,23 +44,32 @@ struct Search<'a> {
 /// 会读取可能无关的 last-error，无法用来表示 “已找到并提前结束”。
 unsafe extern "system" fn enum_windows(hwnd: HWND, lparam: LPARAM) -> BOOL {
     let state = unsafe { &mut *(lparam.0 as *mut Search<'_>) };
-    if state.found.is_none() && unsafe { IsWindowVisible(hwnd) }.as_bool() && matches(state, hwnd) {
+    if state.found.is_none() && matching_title(Window { raw: hwnd }, state.query).is_some() {
         state.found = Some(hwnd);
     }
     BOOL(1)
 }
 
-fn matches(state: &Search<'_>, hwnd: HWND) -> bool {
-    if let Some(expected) = state.class_name
-        && window_class(hwnd) != expected
+pub(crate) fn matching_title(window: Window, query: WindowQuery<'_>) -> Option<String> {
+    super::super::validate(window).ok()?;
+    let hwnd = window.raw;
+    if !matches!(query.title, Some(TitleMatch::Exact(_)))
+        && !unsafe { IsWindowVisible(hwnd) }.as_bool()
     {
-        return false;
+        return None;
     }
-    match state.title {
+    if let Some(expected) = query.class_name
+        && !window_class(hwnd).eq_ignore_ascii_case(expected)
+    {
+        return None;
+    }
+    let title = window_title(hwnd);
+    let matched = match query.title {
         None => true,
-        Some(TitleMatch::Exact(expected)) => window_title(hwnd) == expected,
-        Some(TitleMatch::Contains(expected)) => window_title(hwnd).contains(expected),
-    }
+        Some(TitleMatch::Exact(expected)) => title.eq_ignore_ascii_case(expected),
+        Some(TitleMatch::Contains(expected)) => title.contains(expected),
+    };
+    matched.then_some(title)
 }
 
 fn window_title(hwnd: HWND) -> String {

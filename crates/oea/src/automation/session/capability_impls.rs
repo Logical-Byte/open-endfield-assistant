@@ -29,29 +29,19 @@ impl ScreenCapture for Session {
 impl Input for Session {
     fn click(&mut self, point: Point720p) -> Result<(), capabilities::Error> {
         self.check_stop()?;
-        self.surface.click(point).map_err(|error| {
-            debug!(?point, error = ?error, "点击游戏画面失败");
-            capabilities::Error::ExecutionFailed
-        })?;
+        self.surface.click(point)?;
         thread::sleep(Duration::from_millis(50));
         self.move_mouse_to_safe_position()
     }
 
     fn press_key(&mut self, key: Key) -> Result<(), capabilities::Error> {
         self.check_stop()?;
-        self.surface.press_key(key).map_err(|error| {
-            debug!(?key, error = ?error, "发送游戏按键失败");
-            capabilities::Error::ExecutionFailed
-        })
+        self.surface.press_key(key)
     }
 
     fn move_mouse_to_safe_position(&mut self) -> Result<(), capabilities::Error> {
-        self.surface
-            .move_mouse(SAFE_MOUSE_POSITION)
-            .map_err(|error| {
-                debug!(error = ?error, "移动游戏鼠标失败");
-                capabilities::Error::ExecutionFailed
-            })
+        self.check_stop()?;
+        self.surface.move_mouse(SAFE_MOUSE_POSITION)
     }
 }
 

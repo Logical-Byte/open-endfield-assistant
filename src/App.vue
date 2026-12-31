@@ -5,6 +5,7 @@ import { initUiScale } from '@/features/appearance/uiScale';
 import { initScannedItems } from '@/features/archiveScan/scannedItems';
 import { initAutomationState } from '@/features/automation/state';
 import { initArchiveCatalog } from '@/features/gameData/archiveCatalog';
+import { initGameConnection } from '@/features/monitor/connection';
 import { initLogState } from '@/features/log/logState';
 import {
   initOeaSettings,
@@ -96,6 +97,7 @@ async function initApp(): Promise<void> {
     return;
   }
   await initAutomationState();
+  await initGameConnection();
   await initArchiveCatalog();
   await initLogState();
   await initOeaSettings();

@@ -88,6 +88,19 @@ pub struct Window {
 unsafe impl Send for Window {}
 
 impl Window {
+    /// 直接检查当前窗口是否匹配查询，并返回观察到的窗口标题。
+    pub fn matching_title(&self, query: WindowQuery<'_>) -> Option<String> {
+        #[cfg(windows)]
+        {
+            windows::window::matching_title(*self, query)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = query;
+            None
+        }
+    }
+
     /// 读取当前客户区尺寸，不缓存。零尺寸或窗口已失效时返回错误。
     pub fn client_size(&self) -> anyhow::Result<ClientSize> {
         #[cfg(windows)]
@@ -151,6 +164,18 @@ impl Window {
         }
     }
 
+    /// 请求激活并等待系统确认窗口在前台。
+    pub fn activate_and_wait(&self) -> anyhow::Result<()> {
+        #[cfg(windows)]
+        {
+            windows::window::activate_and_wait(*self)
+        }
+        #[cfg(not(windows))]
+        {
+            Err(unsupported())
+        }
+    }
+
     /// 窗口最小化时将其恢复，并等待最小化状态结束。
     pub fn restore_if_minimized(&self) -> anyhow::Result<()> {
         #[cfg(windows)]
@@ -167,15 +192,19 @@ impl Window {
     ///
     /// 仅适用于支持该协议的 Unity 窗口。先恢复最小化或最大化，
     /// 全屏时激活窗口并发送组合键，准备失败或等待超时返回错误。
-    pub fn ensure_unity_windowed(&self) -> anyhow::Result<()> {
+    pub fn ensure_unity_windowed(
+        &self,
+        before_input: impl FnOnce() -> anyhow::Result<()>,
+    ) -> anyhow::Result<()> {
         #[cfg(windows)]
         {
             let _dpi = windows::DpiContext::enter()?;
             windows::validate(*self)?;
-            windows::window::ensure_unity_windowed(*self)
+            windows::window::ensure_unity_windowed(*self, before_input)
         }
         #[cfg(not(windows))]
         {
+            let _ = before_input;
             Err(unsupported())
         }
     }
@@ -219,16 +248,21 @@ impl Window {
     /// 浏览器窗口的客户区包含自绘的工具栏，外框尺寸由实测的视口偏移反推，
     /// 不能使用 `AdjustWindowRectExForDpi` 预测。先恢复最小化或最大化窗口，
     /// 全屏时激活窗口并长按 `Esc` 退出。退出失败、读不到视口或尺寸不稳定时返回错误。
-    pub fn resize_chromium_viewport(&self, width: i32, height: i32) -> anyhow::Result<()> {
+    pub fn resize_chromium_viewport(
+        &self,
+        width: i32,
+        height: i32,
+        validate: impl Fn() -> anyhow::Result<()>,
+    ) -> anyhow::Result<()> {
         #[cfg(windows)]
         {
             let _dpi = windows::DpiContext::enter()?;
             windows::validate(*self)?;
-            windows::window::resize_viewport(*self, width, height)
+            windows::window::resize_viewport(*self, width, height, validate)
         }
         #[cfg(not(windows))]
         {
-            let _ = (width, height);
+            let _ = (width, height, validate);
             Err(unsupported())
         }
     }

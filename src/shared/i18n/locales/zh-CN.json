@@ -32,12 +32,13 @@
       "hdrEnabled": "游戏所在显示器已开启 HDR，请关闭 HDR 后重试。",
       "unsupportedResolution": "游戏分辨率 {{width}}×{{height}} 不支持，请使用 16:9 分辨率。",
       "windowCannotResizeTo720p": "自动调整游戏为 1280×720 窗口模式失败，请查看日志后重试。",
+      "windowConnectionLost": "游戏窗口连接已失效，请确认游戏窗口后重试。",
       "windowSizeChanged": "游戏窗口尺寸由 {{expectedWidth}}×{{expectedHeight}} 变为 {{actualWidth}}×{{actualHeight}}，请重新开始任务。",
       "windowUnavailable": "未找到游戏窗口，请先打开游戏。"
     },
     "screenshot": {
-      "captureFailed": "无法捕获游戏画面，请查看日志了解原因。",
-      "encodingFailed": "无法编码截图，请查看日志了解原因。",
+      "captureFailed": "无法截取游戏画面，请恢复游戏窗口并确认当前标签页。",
+      "encodingFailed": "无法编码截图，请尝试其他截图格式。",
       "failed": "截图失败，请查看日志了解原因。"
     },
     "update": {
@@ -180,16 +181,29 @@
     "openDirectory": "打开日志文件目录"
   },
   "monitor": {
-    "empty": "尚无游戏画面，请先启动游戏。",
+    "autoConnect": "OEA 会自动查找并连接游戏，无需手动操作。",
+    "browser": "使用基于 Chromium 的浏览器，例如 Microsoft Edge 或 Google Chrome。",
+    "browserCloud": "云终末地",
+    "connected": "{{source}}（{{title}}）",
+    "desktop": "Windows 客户端",
+    "disconnected": "未连接",
+    "empty": "暂无游戏画面",
     "format": "截图格式",
-    "formatLabel": "格式",
     "frameRate": "截图帧率",
-    "frameRateLabel": "帧率",
-    "imageAlt": "游戏画面监控",
-    "running": "正以 {{fps}} FPS 监控。",
-    "start": "开始监控",
-    "stop": "停止监控",
-    "updated": "正以 {{fps}} FPS 监控，最近更新于 {{time}}。"
+    "goToCloud": "前往云终末地",
+    "imageAlt": "游戏画面",
+    "keepTab": "保持云终末地标签页处于选中状态。",
+    "launch": "打开终末地启动器，启动游戏。",
+    "noGame": "未连接游戏",
+    "openGame": "请先打开游戏",
+    "pause": "暂停预览",
+    "preview": "画面预览",
+    "previewPaused": "画面预览（已暂停）",
+    "resume": "继续预览",
+    "separateWindow": "切换标签页可能导致连接中断。建议将云终末地放在单独的浏览器窗口中。",
+    "signIn": "打开云终末地官网，登录并启动游戏。",
+    "title": "游戏连接",
+    "waitForWindow": "等待游戏窗口出现，OEA 会自动连接。"
   },
   "nav": {
     "back": "返回",
@@ -197,7 +211,6 @@
     "menu": {
       "label": "导航菜单"
     },
-    "monitor": "监控",
     "scan": "档案扫描",
     "settings": "设置",
     "sidebar": {

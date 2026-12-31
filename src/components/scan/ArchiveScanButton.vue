@@ -7,6 +7,7 @@ import {
   type CommandResult,
   type AutomationTask,
 } from '@/features/automation/useAutomationTask';
+import { gameConnection } from '@/features/monitor/connection';
 import { archiveScanWorkerType } from '@/features/archiveScan/workerType';
 import { computed, type ComputedRef } from 'vue';
 
@@ -15,6 +16,12 @@ const { t } = useAppI18n();
 const { phase, isActive, canStart, canStop, tryStart, tryStop }: AutomationTask<'archiveScan'> =
   useAutomationTask('archiveScan');
 
+const needsGame = computed(
+  (): boolean =>
+    canStart.value &&
+    archiveScanWorkerType.value === 'production' &&
+    gameConnection.value.state === 'disconnected',
+);
 const toast = useTranslatedToast();
 async function toggleScan(): Promise<CommandResult | undefined> {
   try {
@@ -41,15 +48,19 @@ const scanButtonLabel: ComputedRef<string> = computed((): string => {
 </script>
 
 <template>
-  <UButton
-    :color="isActive ? 'error' : archiveScanWorkerType === 'simulation' ? 'warning' : 'success'"
-    :disabled="!canStart && !canStop"
-    :icon="isActive ? 'i-lucide-square' : 'i-lucide-play'"
-    :label="scanButtonLabel"
-    @click="toggleScan"
-  >
-    <template #trailing>
-      <UKbd class="bg-transparent font-bold text-inherit ring-current/30" size="sm" value="'" />
-    </template>
-  </UButton>
+  <UTooltip :disabled="!needsGame" :text="t('monitor.openGame')">
+    <span class="inline-flex">
+      <UButton
+        :color="isActive ? 'error' : archiveScanWorkerType === 'simulation' ? 'warning' : 'success'"
+        :disabled="needsGame || (!canStart && !canStop)"
+        :icon="isActive ? 'i-lucide-square' : 'i-lucide-play'"
+        :label="scanButtonLabel"
+        @click="toggleScan"
+      >
+        <template #trailing>
+          <UKbd class="bg-transparent font-bold text-inherit ring-current/30" size="sm" value="'" />
+        </template>
+      </UButton>
+    </span>
+  </UTooltip>
 </template>

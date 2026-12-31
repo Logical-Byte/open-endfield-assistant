@@ -1,9 +1,11 @@
 //! 游戏画面的连接、观测与操作。
 
+mod connection;
 mod error;
 mod resolution;
 mod window;
 
+pub(crate) use connection::{AutomationLease, ConnectionManager, ConnectionStatus};
 pub use error::Error;
 
 use image::RgbaImage;
@@ -12,8 +14,6 @@ use crate::automation::{Key, Point720p, capabilities};
 
 use resolution::{Resolution, ResolutionTransform};
 pub use window::connect;
-#[cfg(windows)]
-pub(crate) use window::is_game_window_foreground;
 
 /// 游戏连接的用途，同时确定允许的窗口副作用与显示条件检查。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,14 +78,14 @@ pub trait Surface: Send {
     fn screenshot_with_size(&mut self, size: ScreenshotSize) -> Result<RgbaImage, CaptureError>;
 
     /// 点击 720p 基准坐标，按下与抬起由实现配对完成。
-    fn click(&mut self, point: Point720p) -> anyhow::Result<()>;
+    fn click(&mut self, point: Point720p) -> Result<(), capabilities::Error>;
 
     /// 按下并松开一个逻辑按键。
-    fn press_key(&mut self, key: Key) -> anyhow::Result<()>;
+    fn press_key(&mut self, key: Key) -> Result<(), capabilities::Error>;
 
     /// 将鼠标移到 720p 基准坐标。
-    fn move_mouse(&mut self, point: Point720p) -> anyhow::Result<()>;
+    fn move_mouse(&mut self, point: Point720p) -> Result<(), capabilities::Error>;
 
     /// 让游戏进入可以接受输入的状态，失败时由调用方决定是否继续。
-    fn activate(&mut self) -> anyhow::Result<()>;
+    fn activate(&mut self) -> Result<(), capabilities::Error>;
 }

@@ -54,29 +54,18 @@ impl ScreenCapture for NavigationContext {
 
 impl Input for NavigationContext {
     fn click(&mut self, point: Point720p) -> Result<(), capabilities::Error> {
-        self.surface.click(point).map_err(|error| {
-            debug!(?point, error = ?error, "点击游戏窗口失败");
-            capabilities::Error::ExecutionFailed
-        })?;
+        self.surface.click(point)?;
         // 保持生产输入的点击后等待与鼠标归位，避免悬停影响后续识别。
         thread::sleep(Duration::from_millis(50));
         self.move_mouse_to_safe_position()
     }
 
     fn press_key(&mut self, key: Key) -> Result<(), capabilities::Error> {
-        self.surface.press_key(key).map_err(|error| {
-            debug!(?key, error = ?error, "发送游戏按键失败");
-            capabilities::Error::ExecutionFailed
-        })
+        self.surface.press_key(key)
     }
 
     fn move_mouse_to_safe_position(&mut self) -> Result<(), capabilities::Error> {
-        self.surface
-            .move_mouse(Point720p { x: 640, y: 360 })
-            .map_err(|error| {
-                debug!(error = ?error, "移动游戏鼠标失败");
-                capabilities::Error::ExecutionFailed
-            })
+        self.surface.move_mouse(Point720p { x: 640, y: 360 })
     }
 }
 
