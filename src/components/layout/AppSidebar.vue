@@ -8,7 +8,7 @@ import {
   settingsSections,
 } from '@/app/sectionNavigation';
 import { useAppI18n } from '@/shared/i18n';
-import { gameConnection, sourceLabels } from '@/features/monitor/connection';
+import { gameSources, selectedSource } from '@/features/monitor/connection';
 import type { NavigationMenuItem } from '@nuxt/ui';
 import { useColorMode, useEventListener } from '@vueuse/core';
 import { computed, ref, useTemplateRef, watch } from 'vue';
@@ -20,10 +20,10 @@ const { t } = useAppI18n();
 const colorMode = useColorMode();
 const route = useRoute();
 const connectionDetails = computed((): boolean => route.path === '/monitor');
-const connectionLabel = computed((): string =>
-  gameConnection.value.state === 'connected'
-    ? t(sourceLabels[gameConnection.value.sourceKind])
-    : t('monitor.disconnected'),
+const connectionLabel = computed(
+  (): string =>
+    selectedSource.value?.label ??
+    t(gameSources.value.length ? 'monitor.choose' : 'monitor.disconnected'),
 );
 const sectionPage = computed(() => route.path === '/help' || route.path === '/settings');
 const returnTo = ref('/');
@@ -266,10 +266,10 @@ const navigationItems = computed<NavigationMenuItem[]>(() => [
                 :title="collapsed ? undefined : connectionLabel"
                 to="/monitor"
                 :tooltip="
-                  gameConnection.state === 'connected'
+                  selectedSource
                     ? t('monitor.connected', {
                         source: connectionLabel,
-                        title: gameConnection.title,
+                        title: selectedSource.title,
                       })
                     : connectionLabel
                 "
@@ -279,9 +279,11 @@ const navigationItems = computed<NavigationMenuItem[]>(() => [
                     aria-hidden="true"
                     class="size-2.5 rounded-full ring-3"
                     :class="
-                      gameConnection.state === 'connected'
+                      selectedSource
                         ? 'bg-success ring-success/20'
-                        : 'bg-current text-dimmed ring-current/20'
+                        : gameSources.length
+                          ? 'bg-warning ring-warning/20'
+                          : 'bg-current text-dimmed ring-current/20'
                     "
                   />
                 </template>

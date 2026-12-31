@@ -14,15 +14,36 @@ use state::State;
 pub(crate) type AutomationLease = state::AutomationLease<Source>;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[serde(tag = "state", rename_all = "camelCase")]
 #[ts(export, export_to = "monitor/")]
-pub enum ConnectionStatus {
-    Disconnected,
-    Connected {
-        title: String,
-        #[serde(rename = "sourceKind")]
-        source_kind: SourceKind,
-    },
+pub struct ConnectionStatus {
+    sources: Vec<GameSource>,
+    selected: Option<u32>,
+    revision: u32,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "monitor/")]
+pub struct GameSource {
+    id: u32,
+    kind: SourceKind,
+    title: String,
+}
+
+impl State<Source> {
+    fn status(&self) -> ConnectionStatus {
+        ConnectionStatus {
+            sources: self
+                .entries
+                .iter()
+                .map(|entry| GameSource {
+                    id: entry.id,
+                    kind: entry.source.kind,
+                    title: entry.source.title.clone(),
+                })
+                .collect(),
+            selected: self.selected,
+            revision: self.revision,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -40,20 +61,25 @@ pub(crate) struct ConnectionManager {
 
 impl ConnectionManager {
     pub(crate) fn status(&self) -> ConnectionStatus {
-        match &self.state.lock().unwrap().source {
-            None => ConnectionStatus::Disconnected,
-            Some(source) => ConnectionStatus::Connected {
-                title: source.title.clone(),
-                source_kind: source.kind,
-            },
-        }
+        self.state.lock().unwrap().status()
+    }
+
+    pub(crate) fn select(&self, id: u32) -> ConnectionStatus {
+        let mut state = self.state.lock().unwrap();
+        state.select(id);
+        state.status()
     }
 
     pub(crate) fn refresh(&self) {
-        self.state
-            .lock()
-            .unwrap()
-            .refresh(Source::observe, window::discover);
+        // 枚举失败时保留上一轮结果，避免将查询错误当成窗口关闭。
+        match window::discover_all() {
+            Ok(sources) => self
+                .state
+                .lock()
+                .unwrap()
+                .refresh(sources, Source::same_window),
+            Err(error) => tracing::debug!(?error, "枚举游戏窗口失败"),
+        }
     }
 
     pub(crate) fn is_foreground(&self) -> bool {
@@ -75,14 +101,19 @@ impl ConnectionManager {
         state.acquire().ok_or(Error::WindowUnavailable)
     }
 
-    pub(crate) fn monitor(&self) -> Result<Box<dyn Surface>, Error> {
-        let source = self
-            .state
-            .lock()
-            .unwrap()
-            .validated(Source::matches)
+    pub(crate) fn monitor(&self, id: u32) -> Result<Box<dyn Surface>, Error> {
+        let source = {
+            let state = self.state.lock().unwrap();
+            if state.selected == Some(id) {
+                state.validated(Source::matches)
+            } else if state.occupied() {
+                None
+            } else {
+                state.source(id)
+            }
             .cloned()
-            .ok_or(Error::WindowUnavailable)?;
+            .ok_or(Error::WindowUnavailable)?
+        };
         source.connect(ConnectionMode::Monitor, None)
     }
 }
@@ -102,6 +133,6 @@ mod tests {
     fn disconnected_rejects_both_scan_and_preview() {
         let game = ConnectionManager::default();
         assert!(matches!(game.acquire(false), Err(Error::WindowUnavailable)));
-        assert!(matches!(game.monitor(), Err(Error::WindowUnavailable)));
+        assert!(matches!(game.monitor(1), Err(Error::WindowUnavailable)));
     }
 }

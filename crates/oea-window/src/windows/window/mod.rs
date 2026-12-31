@@ -13,7 +13,7 @@ pub(crate) use activation::{
 pub(crate) use chromium::resize_viewport;
 pub(crate) use geometry::{adjust_client_to_work_area, client_size, resize_client};
 pub(crate) use hdr::is_hdr_enabled_on_window_monitor;
-pub(crate) use search::{matching_title, search};
+pub(crate) use search::{matching_title, search_all};
 pub(crate) use unity::ensure_windowed as ensure_unity_windowed;
 
 use crate::{ContentKind, ContentRect, Window};

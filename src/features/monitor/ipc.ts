@@ -9,11 +9,12 @@ import { invoke } from '@tauri-apps/api/core';
  * （不含 data URL 前缀，调用方自行拼接）。帧率控制等轮询逻辑由前端负责。
  */
 export async function screenshot(
+  id: number,
   width: number,
   height: number,
   format: ScreenshotFormat,
 ): Promise<string> {
-  return await invoke<string>('screenshot', { width, height, format });
+  return await invoke<string>('screenshot', { id, width, height, format });
 }
 
 export async function getGameConnection(): Promise<ConnectionStatus> {
@@ -26,4 +27,8 @@ export async function onGameConnectionChanged(
   return listen<ConnectionStatus>('game-connection-changed', (event: Event<ConnectionStatus>) =>
     callback(event.payload),
   );
+}
+
+export function selectGameSource(id: number): Promise<ConnectionStatus> {
+  return invoke<ConnectionStatus>('select_game_source', { id });
 }
